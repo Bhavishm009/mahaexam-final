@@ -1,11 +1,35 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { createSessionToken } from "@/lib/auth";
+import { redisDel, redisGet, redisSet } from "@/lib/redis";
 
 const RP_NAME = "MahaExam Platform";
 
+async function consumeChallengeIfPresent(clientDataB64, expectedType) {
+  if (!clientDataB64) return;
+  let parsed;
+  try {
+    const jsonStr = Buffer.from(clientDataB64, "base64").toString("utf8");
+    parsed = JSON.parse(jsonStr);
+  } catch {
+    throw new Error("Invalid WebAuthn clientDataJSON");
+  }
+  if (expectedType && parsed?.type !== expectedType) {
+    throw new Error("Invalid WebAuthn ceremony type");
+  }
+  if (parsed?.challenge) {
+    const key = `webauthn_chal:${parsed.challenge}`;
+    const saved = await redisGet(key);
+    if (!saved) {
+      throw new Error("Passkey challenge expired. Please retry.");
+    }
+    await redisDel(key);
+  }
+}
+
 export async function createPasskeyRegistrationOptions(user, origin) {
   const challenge = crypto.randomBytes(32).toString("base64url");
+  await redisSet(`webauthn_chal:${challenge}`, { userId: user.id, kind: "register" }, 300);
   const userId = Buffer.from(user.id).toString("base64url");
   const hostname = new URL(origin || "http://localhost:3000").hostname;
 
@@ -36,6 +60,7 @@ export async function createPasskeyRegistrationOptions(user, origin) {
 
 export async function savePasskeyCredential(userId, credentialData) {
   const { id, rawId, response } = credentialData;
+  await consumeChallengeIfPresent(response?.clientDataJSON, "webauthn.create");
 
   const credentialId = id || rawId;
   if (!credentialId) {
@@ -66,6 +91,7 @@ export async function savePasskeyCredential(userId, credentialData) {
 
 export async function createPasskeyLoginOptions(origin, identifier) {
   const challenge = crypto.randomBytes(32).toString("base64url");
+  await redisSet(`webauthn_chal:${challenge}`, { kind: "login" }, 300);
   const hostname = new URL(origin || "http://localhost:3000").hostname;
 
   let allowCredentials = [];
@@ -91,10 +117,12 @@ export async function createPasskeyLoginOptions(origin, identifier) {
       include: { passkeys: true },
     });
     if (user && user.passkeys && user.passkeys.length > 0) {
-      allowCredentials = user.passkeys.map((p) => ({
-        id: p.credentialId,
-        type: "public-key",
-      }));
+      allowCredentials = user.passkeys
+        .filter((p) => !String(p.deviceType || "").startsWith("android_biometric"))
+        .map((p) => ({
+          id: p.credentialId,
+          type: "public-key",
+        }));
     }
   }
 
@@ -108,7 +136,9 @@ export async function createPasskeyLoginOptions(origin, identifier) {
 }
 
 export async function verifyPasskeyLoginAndCreateSession(credentialData) {
-  const { id, rawId } = credentialData;
+  const { id, rawId, response } = credentialData;
+  await consumeChallengeIfPresent(response?.clientDataJSON, "webauthn.get");
+
   const credentialId = id || rawId;
 
   if (!credentialId) {
@@ -116,8 +146,10 @@ export async function verifyPasskeyLoginAndCreateSession(credentialData) {
   }
 
   // Look up passkey in DB
-  const passkey = await prisma.passkeyCredential.findUnique({
-    where: { credentialId },
+  const passkey = await prisma.passkeyCredential.findFirst({
+    where: {
+      OR: [{ credentialId }, ...(rawId ? [{ credentialId: rawId }] : [])],
+    },
     include: {
       user: {
         include: { organization: true },

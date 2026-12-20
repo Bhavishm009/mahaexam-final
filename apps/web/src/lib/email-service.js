@@ -107,6 +107,42 @@ export async function sendOtpEmail({ to, otp, userName = "Student" }) {
     </html>
   `;
 
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const emailFrom =
+    process.env.EMAIL_FROM || process.env.SMTP_FROM || "MahaExam <onboarding@resend.dev>";
+
+  const sendViaResend = async () => {
+    if (!resendKey) return null;
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: emailFrom,
+        to: [to],
+        subject: `${otp} हा तुमचा MahaExam पडताळणी OTP आहे`,
+        html: htmlContent,
+        text: `नमस्कार ${userName}, तुमचा MahaExam OTP आहे: ${otp}. हा OTP १० मिनिटांसाठी वैध आहे.`,
+      }),
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => "");
+      throw new Error(`Resend HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
+    }
+    const body = await res.json();
+    return { success: true, provider: "resend", messageId: body?.id || null };
+  };
+
+  if (process.env.EMAIL_PROVIDER === "resend" && resendKey) {
+    try {
+      return await sendViaResend();
+    } catch (resendErr) {
+      console.warn(`[EmailService] Resend primary failed, trying SMTP: ${resendErr.message}`);
+    }
+  }
+
   try {
     const info = await mailer.sendMail({
       from,
@@ -117,10 +153,21 @@ export async function sendOtpEmail({ to, otp, userName = "Student" }) {
     });
 
     console.warn(`[EmailService] OTP sent to ${to}: ${info.messageId || "Sent"}`);
-    return { success: true, messageId: info.messageId };
+    return { success: true, provider: "smtp", messageId: info.messageId };
   } catch (error) {
-    console.warn(`[EmailService] SMTP error (logged OTP in dev): ${error.message}. OTP: ${otp}`);
-    return { success: true, fallback: true, otp };
+    if (resendKey) {
+      try {
+        return await sendViaResend();
+      } catch (resendErr) {
+        console.warn(`[EmailService] SMTP & Resend failed: ${resendErr.message}`);
+      }
+    }
+    console.warn(`[EmailService] SMTP error: ${error.message}`);
+    return {
+      success: process.env.NODE_ENV !== "production",
+      fallback: true,
+      error: error.message,
+    };
   }
 }
 

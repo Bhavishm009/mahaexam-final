@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
-export async function GET() {
+export async function GET(request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE)?.value;
-    const session = await verifySessionToken(token);
+    const session = await getSessionFromRequest(request);
 
     if (!session?.sub) {
       return NextResponse.json({ error: "Unauthorized: Login required" }, { status: 401 });
@@ -40,9 +37,7 @@ export async function GET() {
 
 export async function DELETE(request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE)?.value;
-    const session = await verifySessionToken(token);
+    const session = await getSessionFromRequest(request);
 
     if (!session?.sub) {
       return NextResponse.json({ error: "Unauthorized: Login required" }, { status: 401 });

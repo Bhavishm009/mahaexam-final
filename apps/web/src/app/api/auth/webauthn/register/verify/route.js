@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { savePasskeyCredential } from "@/lib/webauthn-service";
 
 export async function POST(request) {
   try {
-    const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    const session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json({ error: "Unauthorized: Login required" }, { status: 401 });
     }

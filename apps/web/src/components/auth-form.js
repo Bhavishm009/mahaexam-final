@@ -17,6 +17,8 @@ import {
   Key,
   Clock,
   Loader2,
+  ArrowLeft,
+  CheckCircle2,
 } from "lucide-react";
 import { MAHARASHTRA_EXAM_TYPES } from "@/lib/exam-types";
 import { useAuth } from "@/components/auth-provider";
@@ -32,12 +34,19 @@ export function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [biometricLoading, setBiometricLoading] = useState(false);
 
-  // Two-Factor Authentication (MFA) state
+  // Two-Factor Authentication (MFA) & Forgot Password state
   const [mfaStep, setMfaStep] = useState(false);
   const [mfaTicket, setMfaTicket] = useState(null);
   const [mfaUser, setMfaUser] = useState(null);
   const [mfaCode, setMfaCode] = useState("");
   const [useBackupCode, setUseBackupCode] = useState(false);
+  const [forgotStep, setForgotStep] = useState(null); // null | "request" | "verify"
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [resetOtp, setResetOtp] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [forgotSuccess, setForgotSuccess] = useState("");
 
   async function submit(e) {
     e.preventDefault();
@@ -233,9 +242,188 @@ export function LoginForm() {
     }
   }
 
+  async function submitForgotRequest(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    setForgotMessage("");
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: forgotIdentifier.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "OTP पाठवता आला नाही.");
+        return;
+      }
+      setForgotMessage(data.message || "तुमच्या ईमेलवर OTP पाठवण्यात आला आहे.");
+      setForgotStep("verify");
+    } catch {
+      setError("नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submitResetPassword(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: forgotIdentifier.trim(),
+          otp: resetOtp.trim(),
+          newPassword: resetNewPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "पासवर्ड बदलता आला नाही.");
+        return;
+      }
+      setIdentifier(forgotIdentifier.trim());
+      setPassword("");
+      setResetOtp("");
+      setResetNewPassword("");
+      setForgotStep(null);
+      setForgotSuccess(data.message || "पासवर्ड यशस्वीरित्या बदलला! आता लॉगिन करा.");
+    } catch {
+      setError("नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      {mfaStep ? (
+      {forgotStep ? (
+        <div className="space-y-5">
+          <div className="border-b border-slate-100 pb-4 dark:border-slate-800">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white">
+              पासवर्ड रिसेट करा (Reset Password)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {forgotStep === "request"
+                ? "तुमचा नोंदणीकृत ईमेल किंवा मोबाईल क्रमांक टाका; आम्ही ईमेलवर ६-अंकी OTP पाठवू."
+                : forgotMessage || "ईमेलवर आलेला ६-अंकी OTP आणि नवीन पासवर्ड टाका."}
+            </p>
+          </div>
+
+          {error && (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/80 dark:text-rose-300">
+              {error}
+            </div>
+          )}
+
+          {forgotStep === "request" ? (
+            <form onSubmit={submitForgotRequest} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  ईमेल किंवा १० अंकी मोबाईल नंबर (Email or Mobile)
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    value={forgotIdentifier}
+                    onChange={(e) => setForgotIdentifier(e.target.value)}
+                    type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    required
+                    placeholder="Email किंवा Mobile"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C2410C] disabled:opacity-60"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <span>{loading ? "OTP पाठवत आहे..." : "OTP पाठवा (Send Reset OTP)"}</span>
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={submitResetPassword} className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  ६-अंकी OTP कोड (6-Digit Email OTP)
+                </label>
+                <div className="relative">
+                  <Key className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    value={resetOtp}
+                    onChange={(e) => setResetOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    placeholder="123456"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-4 font-mono text-lg font-bold tracking-widest text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  नवीन पासवर्ड (New Password, min 6 chars)
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <input
+                    value={resetNewPassword}
+                    onChange={(e) => setResetNewPassword(e.target.value)}
+                    type={showResetPassword ? "text" : "password"}
+                    minLength={6}
+                    required
+                    placeholder="••••••••"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-11 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowResetPassword(!showResetPassword)}
+                    className="absolute right-3.5 top-3.5 text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    {showResetPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading || resetOtp.length < 6 || resetNewPassword.length < 6}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C2410C] disabled:opacity-60"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <span>{loading ? "पासवर्ड बदलत आहे..." : "पासवर्ड बदला (Reset Password)"}</span>
+              </button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setForgotStep(null);
+              setError("");
+            }}
+            className="inline-flex w-full items-center justify-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>लॉगिनवर परत जा (Back to Sign In)</span>
+          </button>
+        </div>
+      ) : mfaStep ? (
         /* MFA / 2FA Verification Challenge Screen */
         <div className="space-y-5">
           <div className="border-b border-slate-100 pb-4 dark:border-slate-800">
@@ -255,6 +443,13 @@ export function LoginForm() {
           </div>
 
           <form onSubmit={submitMfa} className="space-y-4">
+            {forgotSuccess && (
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-bold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/80 dark:text-emerald-300">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{forgotSuccess}</span>
+              </div>
+            )}
+
             {error && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/80 dark:text-rose-300">
                 {error}
@@ -357,6 +552,13 @@ export function LoginForm() {
               </div>
             )}
 
+            {forgotSuccess && (
+              <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-bold text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/80 dark:text-emerald-300">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{forgotSuccess}</span>
+              </div>
+            )}
+
             {error && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/80 dark:text-rose-300">
                 {error}
@@ -383,9 +585,23 @@ export function LoginForm() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                पासवर्ड (Password)
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  पासवर्ड (Password)
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError("");
+                    setForgotSuccess("");
+                    setForgotIdentifier(identifier);
+                    setForgotStep("request");
+                  }}
+                  className="text-xs font-bold text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  पासवर्ड विसरलात? (Forgot Password?)
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input

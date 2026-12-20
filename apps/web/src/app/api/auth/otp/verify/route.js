@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createSessionToken, sessionCookieOptions, COOKIE } from "@/lib/auth";
-
-const otpStore = globalThis._otpStore || new Map();
-globalThis._otpStore = otpStore;
+import { redisDel, redisGet, redisSet } from "@/lib/redis";
 
 export async function POST(request) {
   try {
@@ -15,8 +13,9 @@ export async function POST(request) {
 
     const cleanEmail = email.toLowerCase().trim();
     const cleanOtp = String(otp).trim();
+    const key = `otp_verify:${cleanEmail}`;
 
-    const record = otpStore.get(cleanEmail);
+    const record = await redisGet(key);
     if (!record) {
       return NextResponse.json(
         { error: "OTP सापडला नाही किंवा कालबाह्य झाला आहे. कृपया नवीन OTP मागवा." },
@@ -24,13 +23,13 @@ export async function POST(request) {
       );
     }
 
-    if (Date.now() > record.expiresAt) {
-      otpStore.delete(cleanEmail);
+    if (Date.now() > Number(record.expiresAt || 0)) {
+      await redisDel(key);
       return NextResponse.json({ error: "OTP कालबाह्य (expired) झाला आहे." }, { status: 400 });
     }
 
-    if (record.attempts >= 5) {
-      otpStore.delete(cleanEmail);
+    if (Number(record.attempts || 0) >= 5) {
+      await redisDel(key);
       return NextResponse.json(
         { error: "अनेक चुकीचे प्रयत्न झाले आहेत. कृपया नवीन OTP मागवा." },
         { status: 429 },
@@ -38,12 +37,11 @@ export async function POST(request) {
     }
 
     if (record.otp !== cleanOtp) {
-      record.attempts += 1;
+      await redisSet(key, { ...record, attempts: Number(record.attempts || 0) + 1 }, 600);
       return NextResponse.json({ error: "अवैध OTP कोड. कृपया पुन्हा तपासा." }, { status: 400 });
     }
 
-    // OTP Verified! Remove from store
-    otpStore.delete(cleanEmail);
+    await redisDel(key);
 
     const user = await prisma.user.findUnique({
       where: { email: cleanEmail },

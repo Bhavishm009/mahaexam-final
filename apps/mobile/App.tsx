@@ -2,13 +2,22 @@ import React, { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Bell, BookOpen, ClipboardList, Home, Menu, User } from "lucide-react-native";
+import {
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  ClipboardList,
+  Fingerprint,
+  Home,
+  Menu,
+  User,
+} from "lucide-react-native";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { AppDrawer, type DrawerDestination } from "./src/components/AppDrawer";
 import { UpdatesScreen } from "./src/screens/UpdatesScreen";
 import { AppHeader, BrandMark } from "./src/components/AppHeader";
 import { RazorpayModal } from "./src/components/RazorpayModal";
-import { AnimatedTabBar, type TabDef } from "./src/components/ClayUI";
+import { AnimatedTabBar, ClayButton, ClayCard, type TabDef } from "./src/components/ClayUI";
 import { AuthScreen, SplashScreen } from "./src/screens/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { ExamsScreen } from "./src/screens/ExamsScreen";
@@ -38,6 +47,10 @@ function MainShell() {
     user,
     palette,
     isMarathi,
+    biometricLockPending,
+    biometricBusy,
+    unlockAppWithBiometric,
+    logout,
   } = useApp();
 
   const portalRef = useRef<PortalHandle>(null);
@@ -89,6 +102,73 @@ function MainShell() {
         <StatusBar style="light" />
         <SplashScreen />
       </>
+    );
+  }
+
+  if (biometricLockPending && user) {
+    return (
+      <SafeAreaView
+        edges={["top", "bottom"]}
+        style={{
+          flex: 1,
+          backgroundColor: palette.background,
+          justifyContent: "center",
+          padding: 24,
+        }}
+      >
+        <StatusBar style={palette.isDark ? "light" : "dark"} />
+        <ClayCard padding={24}>
+          <View style={{ alignItems: "center", gap: 14 }}>
+            <View
+              style={{
+                width: 68,
+                height: 68,
+                borderRadius: 20,
+                backgroundColor: `${palette.primary}15`,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Fingerprint size={34} color={palette.primary} />
+            </View>
+            <Text
+              style={{
+                fontSize: 20,
+                fontWeight: "800",
+                color: palette.foreground,
+                textAlign: "center",
+              }}
+            >
+              {isMarathi ? "MahaExam लॉक केलेले आहे" : "MahaExam Locked"}
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: palette.mutedForeground,
+                textAlign: "center",
+                lineHeight: 19,
+              }}
+            >
+              {isMarathi
+                ? `${user.name} खात्यात प्रवेश करण्यासाठी तुमचे फिंगरप्रिंट / फेस लॉक वापरा.`
+                : `Verify biometric unlock to continue as ${user.name}.`}
+            </Text>
+            <ClayButton
+              title={isMarathi ? "बायोमेट्रिकने उघडा" : "Unlock with Biometric"}
+              icon={<Fingerprint size={18} color="#FFFFFF" />}
+              color={palette.primary}
+              loading={biometricBusy}
+              onPress={() => void unlockAppWithBiometric()}
+              style={{ width: "100%", marginTop: 6 }}
+            />
+            <Pressable onPress={() => void logout()} style={{ padding: 10 }}>
+              <Text style={{ color: palette.danger, fontWeight: "700", fontSize: 13 }}>
+                {isMarathi ? "लॉगआउट करा" : "Sign Out"}
+              </Text>
+            </Pressable>
+          </View>
+        </ClayCard>
+      </SafeAreaView>
     );
   }
 

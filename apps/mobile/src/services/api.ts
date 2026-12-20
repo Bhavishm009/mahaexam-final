@@ -125,6 +125,61 @@ export const api = {
     });
   },
 
+  forgotPassword(identifier: string) {
+    return request<{ success: boolean; message: string; maskedEmail?: string }>(
+      "/api/auth/forgot-password",
+      {
+        method: "POST",
+        body: { identifier: identifier.trim() },
+      },
+    );
+  },
+
+  resetPassword(identifier: string, otp: string, newPassword: string) {
+    return request<{ success: boolean; message: string }>("/api/auth/reset-password", {
+      method: "POST",
+      body: { identifier: identifier.trim(), otp: otp.trim(), newPassword },
+    });
+  },
+
+  registerBiometricPasskey(
+    token: string,
+    payload: { credentialId: string; deviceToken: string; deviceName?: string },
+  ) {
+    return request<{ success: boolean; credentialId: string; message: string }>(
+      "/api/auth/biometric/register",
+      {
+        method: "POST",
+        token,
+        body: payload,
+      },
+    );
+  },
+
+  requestBiometricChallenge(credentialId: string) {
+    return request<{ success: boolean; challenge: string }>("/api/auth/biometric/challenge", {
+      method: "POST",
+      body: { credentialId },
+    });
+  },
+
+  verifyBiometricLogin(payload: { credentialId: string; challenge: string; deviceToken: string }) {
+    return request<AuthResponse>("/api/auth/biometric/verify", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  removeBiometricPasskey(token: string, credentialId: string) {
+    return request<{ success: boolean }>(
+      `/api/auth/webauthn/credentials?credentialId=${encodeURIComponent(credentialId)}`,
+      {
+        method: "DELETE",
+        token,
+      },
+    );
+  },
+
   register(payload: {
     name: string;
     email: string;

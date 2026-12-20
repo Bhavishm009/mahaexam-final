@@ -2,7 +2,16 @@ import React, { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../services/api";
 import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { Briefcase, Camera, Pencil, LogIn, LogOut, Settings } from "lucide-react-native";
+import {
+  Briefcase,
+  Camera,
+  Fingerprint,
+  Pencil,
+  LogIn,
+  LogOut,
+  Settings,
+  ShieldCheck,
+} from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 import { RADIUS } from "../theme/tokens";
@@ -17,6 +26,12 @@ export function ProfileScreen() {
     openAuthPrompt,
     setActiveTab,
     logout,
+    biometricAvailable,
+    biometricEnrolled,
+    biometricPasskeyEmail,
+    biometricBusy,
+    enableBiometricPasskey,
+    disableBiometricPasskey,
   } = useApp();
 
   const [busy, setBusy] = useState(false);
@@ -264,6 +279,62 @@ export function ProfileScreen() {
           />
         </ClayCard>
       )}
+
+      {user && biometricAvailable ? (
+        <ClayCard>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 12,
+                backgroundColor: `${palette.primary}15`,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Fingerprint size={21} color={palette.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: "800", color: palette.foreground }}>
+                {isMarathi ? "बायोमेट्रिक / पासकी लॉगिन" : "Biometric & Passkey Sign In"}
+              </Text>
+              <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
+                {biometricPasskeyEmail
+                  ? isMarathi
+                    ? `${biometricPasskeyEmail} साठी सक्रिय आहे`
+                    : `Active for ${biometricPasskeyEmail}`
+                  : isMarathi
+                    ? "फिंगरप्रिंट किंवा फेस अनलॉकने जलद लॉगिन सुरू करा"
+                    : "Enable 1-tap Fingerprint / Face ID login on this phone"}
+              </Text>
+            </View>
+          </View>
+          <ClayButton
+            title={
+              biometricPasskeyEmail
+                ? isMarathi
+                  ? "पासकी काढा (Disable Passkey)"
+                  : "Remove Device Passkey"
+                : isMarathi
+                  ? "पासकी सुरू करा (Enable Fingerprint)"
+                  : "Register Fingerprint / Passkey"
+            }
+            icon={<ShieldCheck size={17} color="#FFFFFF" />}
+            color={biometricPasskeyEmail ? palette.danger : palette.primary}
+            loading={biometricBusy}
+            disabled={!biometricEnrolled}
+            onPress={() => {
+              if (biometricPasskeyEmail) {
+                void disableBiometricPasskey();
+              } else {
+                void enableBiometricPasskey();
+              }
+            }}
+            style={{ marginTop: 12 }}
+          />
+        </ClayCard>
+      ) : null}
 
       <ClayCard onPress={() => setActiveTab("settings")}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>

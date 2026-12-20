@@ -15,8 +15,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
+  Fingerprint,
   KeyRound,
   Languages,
   Lock,
@@ -72,10 +74,25 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
     cancelMfa,
     verifyMfaCode,
     login,
+    loginWithBiometric,
+    forgotPasswordRequest,
+    resetPasswordConfirm,
+    biometricAvailable,
+    biometricPasskeyEmail,
+    biometricLabelEn,
+    biometricLabelMr,
     register,
   } = useApp();
 
   const [isRegister, setIsRegister] = useState(false);
+  const [forgotStep, setForgotStep] = useState<null | "request" | "verify">(null);
+  const [forgotIdentifier, setForgotIdentifier] = useState("");
+  const [forgotOtp, setForgotOtp] = useState("");
+  const [forgotNewPassword, setForgotNewPassword] = useState("");
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotError, setForgotError] = useState<string | null>(null);
+  const [forgotInfo, setForgotInfo] = useState<string | null>(null);
+  const [showForgotPass, setShowForgotPass] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [identifier, setIdentifier] = useState("");
@@ -130,7 +147,181 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
           }}
           keyboardShouldPersistTaps="handled"
         >
-          {pendingMfaTicket ? (
+          {forgotStep ? (
+            <ClayCard padding={20}>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: palette.foreground }}>
+                {isMarathi ? "पासवर्ड रिसेट करा" : "Reset Password"}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: palette.mutedForeground,
+                  marginTop: 4,
+                  lineHeight: 19,
+                }}
+              >
+                {forgotStep === "request"
+                  ? isMarathi
+                    ? "नोंदणीकृत ईमेल किंवा मोबाईल क्रमांक टाका. आम्ही ईमेलवर ६-अंकी OTP पाठवू."
+                    : "Enter your registered email or mobile number to receive a 6-digit OTP on email."
+                  : forgotInfo ||
+                    (isMarathi
+                      ? "ईमेलवर आलेला ६-अंकी OTP आणि नवीन पासवर्ड टाका."
+                      : "Enter the 6-digit OTP from your email and choose a new password.")}
+              </Text>
+
+              {forgotError ? (
+                <View
+                  style={{
+                    marginTop: 14,
+                    backgroundColor: `${palette.danger}16`,
+                    borderWidth: 1,
+                    borderColor: `${palette.danger}40`,
+                    borderRadius: 12,
+                    padding: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <AlertCircle size={18} color={palette.danger} />
+                  <Text style={{ color: palette.danger, fontSize: 13, fontWeight: "700", flex: 1 }}>
+                    {forgotError}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={{ marginTop: 18, gap: 14 }}>
+                {forgotStep === "request" ? (
+                  <>
+                    <FieldBox
+                      icon={<Mail size={18} color={palette.mutedForeground} />}
+                      placeholder={
+                        isMarathi ? "ईमेल किंवा मोबाईल क्रमांक" : "Email or Mobile Number"
+                      }
+                      value={forgotIdentifier}
+                      onChangeText={setForgotIdentifier}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                    />
+                    <ClayButton
+                      title={
+                        forgotBusy
+                          ? isMarathi
+                            ? "OTP पाठवत आहे..."
+                            : "Sending OTP..."
+                          : isMarathi
+                            ? "OTP पाठवा"
+                            : "Send Reset OTP"
+                      }
+                      color={palette.secondary}
+                      loading={forgotBusy}
+                      onPress={async () => {
+                        setForgotBusy(true);
+                        setForgotError(null);
+                        try {
+                          const res = await forgotPasswordRequest(forgotIdentifier);
+                          setForgotInfo(res.message);
+                          setForgotStep("verify");
+                        } catch (err: any) {
+                          setForgotError(err?.message || "Failed to send OTP.");
+                        } finally {
+                          setForgotBusy(false);
+                        }
+                      }}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <FieldBox
+                      icon={<KeyRound size={18} color={palette.mutedForeground} />}
+                      placeholder={isMarathi ? "६-अंकी OTP" : "6-digit Email OTP"}
+                      value={forgotOtp}
+                      onChangeText={(t) => setForgotOtp(t.replace(/\D/g, "").slice(0, 6))}
+                      keyboardType="phone-pad"
+                      autoCapitalize="none"
+                    />
+                    <FieldBox
+                      icon={<Lock size={18} color={palette.mutedForeground} />}
+                      placeholder={
+                        isMarathi ? "नवीन पासवर्ड (किमान ६ अक्षरे)" : "New Password (min 6 chars)"
+                      }
+                      value={forgotNewPassword}
+                      onChangeText={setForgotNewPassword}
+                      secureTextEntry={!showForgotPass}
+                      right={
+                        <Pressable
+                          onPress={() => setShowForgotPass(!showForgotPass)}
+                          style={{ padding: 6 }}
+                          accessibilityLabel={showForgotPass ? "Hide password" : "Show password"}
+                        >
+                          {showForgotPass ? (
+                            <EyeOff size={18} color={palette.mutedForeground} />
+                          ) : (
+                            <Eye size={18} color={palette.mutedForeground} />
+                          )}
+                        </Pressable>
+                      }
+                    />
+                    <ClayButton
+                      title={
+                        forgotBusy
+                          ? isMarathi
+                            ? "बदलत आहे..."
+                            : "Resetting..."
+                          : isMarathi
+                            ? "पासवर्ड बदला"
+                            : "Reset Password"
+                      }
+                      color={palette.secondary}
+                      loading={forgotBusy}
+                      disabled={forgotOtp.length < 6 || forgotNewPassword.length < 6}
+                      onPress={async () => {
+                        setForgotBusy(true);
+                        setForgotError(null);
+                        try {
+                          const res = await resetPasswordConfirm(
+                            forgotIdentifier,
+                            forgotOtp,
+                            forgotNewPassword,
+                          );
+                          setIdentifier(forgotIdentifier.trim());
+                          setPassword("");
+                          setForgotOtp("");
+                          setForgotNewPassword("");
+                          setForgotInfo(res.message);
+                          setForgotStep(null);
+                        } catch (err: any) {
+                          setForgotError(err?.message || "Unable to reset password.");
+                        } finally {
+                          setForgotBusy(false);
+                        }
+                      }}
+                    />
+                  </>
+                )}
+
+                <Pressable
+                  onPress={() => {
+                    setForgotStep(null);
+                    setForgotError(null);
+                  }}
+                  style={{
+                    minHeight: 44,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                  }}
+                >
+                  <ArrowLeft size={16} color={palette.mutedForeground} />
+                  <Text style={{ color: palette.mutedForeground, fontWeight: "700", fontSize: 13 }}>
+                    {isMarathi ? "लॉगिनवर परत जा" : "Back to Sign In"}
+                  </Text>
+                </Pressable>
+              </View>
+            </ClayCard>
+          ) : pendingMfaTicket ? (
             <ClayCard padding={20}>
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}
@@ -145,6 +336,29 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
                   ? "Authenticator अ‍ॅपमधील ६-अंकी कोड किंवा बॅकअप कोड प्रविष्ट करा."
                   : "Enter the 6-digit code from your authenticator app or a recovery code."}
               </Text>
+
+              {forgotInfo && !forgotStep ? (
+                <View
+                  style={{
+                    marginTop: 14,
+                    backgroundColor: `${palette.success}16`,
+                    borderWidth: 1,
+                    borderColor: `${palette.success}40`,
+                    borderRadius: 12,
+                    padding: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <CheckCircle2 size={18} color={palette.success} />
+                  <Text
+                    style={{ color: palette.success, fontSize: 13, fontWeight: "700", flex: 1 }}
+                  >
+                    {forgotInfo}
+                  </Text>
+                </View>
+              ) : null}
 
               {authError ? (
                 <View
@@ -286,6 +500,29 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
                     : "Enter your email or mobile number and password."}
               </Text>
 
+              {forgotInfo && !forgotStep ? (
+                <View
+                  style={{
+                    marginTop: 14,
+                    backgroundColor: `${palette.success}16`,
+                    borderWidth: 1,
+                    borderColor: `${palette.success}40`,
+                    borderRadius: 12,
+                    padding: 12,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <CheckCircle2 size={18} color={palette.success} />
+                  <Text
+                    style={{ color: palette.success, fontSize: 13, fontWeight: "700", flex: 1 }}
+                  >
+                    {forgotInfo}
+                  </Text>
+                </View>
+              ) : null}
+
               {authError ? (
                 <View
                   style={{
@@ -364,6 +601,23 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
                   }
                 />
 
+                {!isRegister ? (
+                  <Pressable
+                    onPress={() => {
+                      clearAuthError();
+                      setForgotError(null);
+                      setForgotInfo(null);
+                      setForgotIdentifier(identifier);
+                      setForgotStep("request");
+                    }}
+                    style={{ alignSelf: "flex-end", paddingVertical: 4, paddingHorizontal: 2 }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: palette.primary }}>
+                      {isMarathi ? "पासवर्ड विसरलात?" : "Forgot Password?"}
+                    </Text>
+                  </Pressable>
+                ) : null}
+
                 <ClayButton
                   title={
                     authLoading
@@ -395,6 +649,38 @@ export function AuthScreen({ onClose }: { onClose?: () => void }) {
                   }}
                   style={{ marginTop: 4 }}
                 />
+
+                {!isRegister && biometricAvailable ? (
+                  <Pressable
+                    disabled={authLoading}
+                    onPress={() => void loginWithBiometric()}
+                    style={{
+                      minHeight: 48,
+                      borderRadius: 14,
+                      borderWidth: 1.5,
+                      borderColor: biometricPasskeyEmail ? palette.primary : palette.border,
+                      backgroundColor: biometricPasskeyEmail
+                        ? `${palette.primary}12`
+                        : palette.background,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 8,
+                      paddingHorizontal: 14,
+                    }}
+                  >
+                    <Fingerprint size={19} color={palette.primary} />
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: palette.primary }}>
+                      {biometricPasskeyEmail
+                        ? isMarathi
+                          ? `${biometricLabelMr} ने लॉगिन करा`
+                          : `Sign in with ${biometricLabelEn}`
+                        : isMarathi
+                          ? "बायोमेट्रिक / पासकी सेटअप पहा"
+                          : "Fingerprint / Passkey Sign In"}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             </ClayCard>
           )}

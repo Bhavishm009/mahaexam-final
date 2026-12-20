@@ -1,10 +1,9 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { sendOtpEmail } from "@/lib/email-service";
 import { prisma } from "@/lib/db";
-
-// Memory store for OTPs (keyed by email: { otp, expiresAt, attempts })
-const otpStore = globalThis._otpStore || new Map();
-globalThis._otpStore = otpStore;
+import { redisGet, redisSet } from "@/lib/redis";
+import { distributedRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request) {
   try {
@@ -15,36 +14,41 @@ export async function POST(request) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
+    const rl = await distributedRateLimit(`otp-send:${cleanEmail}`, 3, 180000);
+    if (!rl.ok) {
+      return NextResponse.json({ error: "कृपया थोड्या वेळाने पुन्हा OTP मागवा." }, { status: 429 });
+    }
 
-    // Check rate limit: 1 OTP per 60 seconds
-    const existing = otpStore.get(cleanEmail);
-    if (existing && Date.now() - existing.createdAt < 45000) {
-      const waitSecs = Math.ceil((45000 - (Date.now() - existing.createdAt)) / 1000);
+    const key = `otp_verify:${cleanEmail}`;
+    const existing = await redisGet(key);
+    if (existing && Date.now() - Number(existing.createdAt || 0) < 45000) {
+      const waitSecs = Math.ceil((45000 - (Date.now() - Number(existing.createdAt || 0))) / 1000);
       return NextResponse.json(
         { error: `कृपया ${waitSecs} सेकंद प्रतीक्षा करा.` },
         { status: 429 },
       );
     }
 
-    // Generate 6-digit cryptographic-safe number
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+    const otp = String(crypto.randomInt(100000, 999999));
+    const expiresAt = Date.now() + 10 * 60 * 1000;
 
-    otpStore.set(cleanEmail, {
-      otp,
-      expiresAt,
-      createdAt: Date.now(),
-      attempts: 0,
-    });
+    await redisSet(
+      key,
+      {
+        otp,
+        expiresAt,
+        createdAt: Date.now(),
+        attempts: 0,
+      },
+      600,
+    );
 
-    // Send email using Nodemailer
     await sendOtpEmail({
       to: cleanEmail,
       otp,
       userName: name,
     });
 
-    // Log to email delivery audit if user exists
     try {
       const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
       await prisma.emailDelivery.create({

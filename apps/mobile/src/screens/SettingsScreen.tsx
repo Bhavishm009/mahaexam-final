@@ -17,6 +17,15 @@ export function SettingsScreen() {
     notifPermissionGranted,
     requestOsNotificationPermission,
     setActiveTab,
+    user,
+    biometricAvailable,
+    biometricEnrolled,
+    biometricPasskeyEmail,
+    biometricAppLock,
+    biometricBusy,
+    enableBiometricPasskey,
+    disableBiometricPasskey,
+    toggleBiometricAppLock,
   } = useApp();
   const title = (en: string, mr: string) => (isMarathi ? mr : en);
   return (
@@ -120,6 +129,69 @@ export function SettingsScreen() {
           </Pressable>
         )}
       </ClayCard>
+      {biometricAvailable && user ? (
+        <ClayCard>
+          <Text style={{ color: palette.foreground, fontSize: 17, fontWeight: "800" }}>
+            {title("Biometric & Passkey Security", "बायोमेट्रिक आणि पासकी सुरक्षा")}
+          </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginTop: 12,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                {title("Fingerprint / Passkey Sign-In", "फिंगरप्रिंट / पासकी लॉगिन")}
+              </Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12, marginTop: 2 }}>
+                {biometricEnrolled
+                  ? title("Sign in without typing password", "पासवर्डशिवाय जलद लॉगिन करा")
+                  : title(
+                      "Enroll fingerprint in Android Settings",
+                      "फोन सेटिंग्जमध्ये फिंगरप्रिंट जोडा",
+                    )}
+              </Text>
+            </View>
+            <Switch
+              disabled={biometricBusy || !biometricEnrolled}
+              value={Boolean(biometricPasskeyEmail)}
+              onValueChange={(v) => {
+                if (v) void enableBiometricPasskey();
+                else void disableBiometricPasskey();
+              }}
+            />
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginTop: 14,
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                {title("Biometric App Lock", "अ‍ॅप बायोमेट्रिक लॉक")}
+              </Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 12, marginTop: 2 }}>
+                {title(
+                  "Require fingerprint when opening MahaExam",
+                  "अ‍ॅप उघडताना फिंगरप्रिंट पडताळणी",
+                )}
+              </Text>
+            </View>
+            <Switch
+              disabled={biometricBusy || !biometricEnrolled}
+              value={biometricAppLock}
+              onValueChange={(v) => void toggleBiometricAppLock(v)}
+            />
+          </View>
+        </ClayCard>
+      ) : null}
+
       <ClayCard onPress={() => setActiveTab("updates")}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
           <Download color={palette.primary} size={21} />

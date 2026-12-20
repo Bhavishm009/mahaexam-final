@@ -34,6 +34,16 @@ import {
   downloadAndInstallApk,
   getInstalledVersionInfo,
 } from "../services/updater";
+import {
+  authenticateBiometric,
+  clearBiometricCredential,
+  createBiometricKeyMaterial,
+  getBiometricAppLock,
+  getBiometricCapabilities,
+  getSavedBiometricCredential,
+  saveBiometricCredential,
+  setBiometricAppLock,
+} from "../services/biometrics";
 import { type ActivePaymentOrder } from "../components/RazorpayModal";
 
 export type MainTab =
@@ -172,6 +182,25 @@ interface AppContextValue {
   ) => Promise<void>;
 
   login: (identifier: string, password: string) => Promise<void>;
+  loginWithBiometric: () => Promise<void>;
+  forgotPasswordRequest: (identifier: string) => Promise<{ message: string; maskedEmail?: string }>;
+  resetPasswordConfirm: (
+    identifier: string,
+    otp: string,
+    newPassword: string,
+  ) => Promise<{ message: string }>;
+  biometricAvailable: boolean;
+  biometricEnrolled: boolean;
+  biometricLabelEn: string;
+  biometricLabelMr: string;
+  biometricPasskeyEmail: string | null;
+  biometricAppLock: boolean;
+  biometricLockPending: boolean;
+  biometricBusy: boolean;
+  enableBiometricPasskey: () => Promise<boolean>;
+  disableBiometricPasskey: () => Promise<void>;
+  toggleBiometricAppLock: (enabled: boolean) => Promise<void>;
+  unlockAppWithBiometric: () => Promise<void>;
   register: (payload: {
     name: string;
     email: string;
@@ -228,6 +257,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifPermissionGranted, setNotifPermissionGranted] = useState(false);
+
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricEnrolled, setBiometricEnrolled] = useState(false);
+  const [biometricLabelEn, setBiometricLabelEn] = useState("Fingerprint / Passkey");
+  const [biometricLabelMr, setBiometricLabelMr] = useState("फिंगरप्रिंट / पासकी");
+  const [biometricPasskeyEmail, setBiometricPasskeyEmail] = useState<string | null>(null);
+  const [biometricAppLock, setBiometricAppLockState] = useState(false);
+  const [biometricLockPending, setBiometricLockPending] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
 
   const [jobs, setJobs] = useState<JobAlertDto[]>([]);
   const [blogs, setBlogs] = useState<BlogPostDto[]>([]);
@@ -375,23 +413,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await setupNotificationChannels();
       void registerReleaseChecks();
       void registerAndroidPushDevice().catch(() => {});
-      const [lang, theme, rm, session, permGranted] = await Promise.all([
-        storage.getLanguage(),
-        storage.getThemeMode(),
-        storage.getReducedMotion(),
-        storage.getSession(),
-        getNotificationPermissionStatus(),
-      ]);
+      const [lang, theme, rm, session, permGranted, bioCaps, savedBio, bioLock] = await Promise.all(
+        [
+          storage.getLanguage(),
+          storage.getThemeMode(),
+          storage.getReducedMotion(),
+          storage.getSession(),
+          getNotificationPermissionStatus(),
+          getBiometricCapabilities(),
+          getSavedBiometricCredential(),
+          getBiometricAppLock(),
+        ],
+      );
       if (!mounted) return;
       setLanguageState(lang);
       setThemeModeState(theme);
       setReducedMotionState(rm);
       setNotifPermissionGranted(permGranted);
+      setBiometricAvailable(bioCaps.supported);
+      setBiometricEnrolled(bioCaps.enrolled);
+      setBiometricLabelEn(bioCaps.labelEn);
+      setBiometricLabelMr(bioCaps.labelMr);
+      setBiometricPasskeyEmail(savedBio?.email || null);
+      setBiometricAppLockState(bioLock);
 
       if (session.token && session.user) {
         setToken(session.token);
         setUser(session.user);
         setPermissions(session.permissions);
+        if (bioLock && bioCaps.enrolled) {
+          setBiometricLockPending(true);
+        }
       }
       setBooting(false);
 
@@ -994,6 +1046,180 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           await checkForUpdates(true);
         },
         login,
+        loginWithBiometric: async () => {
+          setAuthError(null);
+          if (!biometricEnrolled) {
+            setAuthError(
+              language === "mr"
+                ? "या फोनवर फिंगरप्रिंट / फेस लॉक सेट नाही. फोन सेटिंग्जमध्ये जोडा."
+                : "No fingerprint or screen lock biometric is enrolled on this device.",
+            );
+            return;
+          }
+          const saved = await getSavedBiometricCredential();
+          if (!saved) {
+            setAuthError(
+              language === "mr"
+                ? "बायोमेट्रिक पासकी अद्याप सक्रिय नाही. प्रथम पासवर्डने लॉगिन करून Profile > Biometric Passkey सुरू करा."
+                : "No device passkey registered yet. Sign in once with password and enable Biometric Passkey in Profile.",
+            );
+            return;
+          }
+          setAuthLoading(true);
+          try {
+            const promptRes = await authenticateBiometric(
+              language === "mr"
+                ? `${saved.email || saved.userName} खात्यात लॉगिन करा`
+                : `Sign in to ${saved.email || saved.userName}`,
+            );
+            if (!promptRes.ok) {
+              if (promptRes.error !== "Cancelled") {
+                setAuthError(promptRes.error || "Biometric verification failed.");
+              }
+              return;
+            }
+            const chal = await api.requestBiometricChallenge(saved.credentialId);
+            const auth = await api.verifyBiometricLogin({
+              credentialId: saved.credentialId,
+              challenge: chal.challenge,
+              deviceToken: saved.deviceToken,
+            });
+            if (!auth.token || !auth.user) {
+              throw new Error(auth.error || "Biometric login failed");
+            }
+            await finishAuthenticatedSession(auth.token, auth.user);
+          } catch (err: any) {
+            const msg = err?.message || "Biometric sign-in failed.";
+            if (
+              msg.includes("not found") ||
+              msg.includes("404") ||
+              msg.includes("not registered")
+            ) {
+              await clearBiometricCredential();
+              setBiometricPasskeyEmail(null);
+            }
+            setAuthError(msg);
+          } finally {
+            setAuthLoading(false);
+          }
+        },
+        forgotPasswordRequest: async (identifier: string) => {
+          if (!identifier.trim()) {
+            throw new Error(
+              language === "mr"
+                ? "कृपया ईमेल किंवा मोबाईल क्रमांक टाका."
+                : "Enter your email or mobile number.",
+            );
+          }
+          return api.forgotPassword(identifier);
+        },
+        resetPasswordConfirm: async (identifier: string, otp: string, newPassword: string) => {
+          return api.resetPassword(identifier, otp, newPassword);
+        },
+        biometricAvailable,
+        biometricEnrolled,
+        biometricLabelEn,
+        biometricLabelMr,
+        biometricPasskeyEmail,
+        biometricAppLock,
+        biometricLockPending,
+        biometricBusy,
+        enableBiometricPasskey: async () => {
+          if (!token || !user) return false;
+          if (!biometricEnrolled) {
+            Alert.alert(
+              language === "mr" ? "बायोमेट्रिक उपलब्ध नाही" : "Biometric Not Enrolled",
+              language === "mr"
+                ? "कृपया प्रथम फोन सेटिंग्जमध्ये Fingerprint किंवा Face Unlock जोडा."
+                : "Please enroll Fingerprint or Face Unlock in your Android device settings first.",
+            );
+            return false;
+          }
+          setBiometricBusy(true);
+          try {
+            const promptRes = await authenticateBiometric(
+              language === "mr"
+                ? "MahaExam पासकी सक्रिय करण्यासाठी फिंगरप्रिंट स्कॅन करा"
+                : "Verify biometric to register your device Passkey",
+            );
+            if (!promptRes.ok) return false;
+
+            const { credentialId, deviceToken } = await createBiometricKeyMaterial();
+            await api.registerBiometricPasskey(token, {
+              credentialId,
+              deviceToken,
+              deviceName: "Android Device",
+            });
+            await saveBiometricCredential({
+              credentialId,
+              deviceToken,
+              email: user.email || user.phone || user.name,
+              userName: user.name,
+              registeredAt: new Date().toISOString(),
+            });
+            setBiometricPasskeyEmail(user.email || user.phone || user.name);
+            return true;
+          } catch (err: any) {
+            Alert.alert(
+              "Passkey Setup Failed",
+              err?.message || "Unable to register biometric passkey.",
+            );
+            return false;
+          } finally {
+            setBiometricBusy(false);
+          }
+        },
+        disableBiometricPasskey: async () => {
+          setBiometricBusy(true);
+          try {
+            const saved = await getSavedBiometricCredential();
+            if (saved && token) {
+              await api.removeBiometricPasskey(token, saved.credentialId).catch(() => {});
+            }
+            await clearBiometricCredential();
+            setBiometricPasskeyEmail(null);
+            setBiometricAppLockState(false);
+            setBiometricLockPending(false);
+          } finally {
+            setBiometricBusy(false);
+          }
+        },
+        toggleBiometricAppLock: async (enabled: boolean) => {
+          if (!biometricEnrolled) {
+            Alert.alert(
+              language === "mr" ? "बायोमेट्रिक उपलब्ध नाही" : "Biometric Unavailable",
+              language === "mr"
+                ? "फोनवर बायोमेट्रिक लॉक सेट केलेले नाही."
+                : "Enroll biometric unlock in Android Settings first.",
+            );
+            return;
+          }
+          const check = await authenticateBiometric(
+            enabled
+              ? language === "mr"
+                ? "अ‍ॅप लॉक सुरू करण्यासाठी पडताळणी करा"
+                : "Verify biometric to enable App Lock"
+              : language === "mr"
+                ? "अ‍ॅप लॉक बंद करण्यासाठी पडताळणी करा"
+                : "Verify biometric to disable App Lock",
+          );
+          if (!check.ok) return;
+          await setBiometricAppLock(enabled);
+          setBiometricAppLockState(enabled);
+        },
+        unlockAppWithBiometric: async () => {
+          setBiometricBusy(true);
+          try {
+            const res = await authenticateBiometric(
+              language === "mr" ? "MahaExam अनलॉक करा" : "Unlock MahaExam",
+            );
+            if (res.ok) {
+              setBiometricLockPending(false);
+            }
+          } finally {
+            setBiometricBusy(false);
+          }
+        },
         register,
         logout,
       }}
