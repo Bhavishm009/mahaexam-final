@@ -73,16 +73,16 @@ export const REAL_EXAM_BLUEPRINTS = [
   },
   {
     slug: "police-constable-2026-mock-02",
-    title: "Maharashtra Police Bharti Grand Paid Mock Test 02 (₹1 Live Test)",
+    title: "Maharashtra Police Bharti Grand Mock Test 02 (पोलीस भरती सराव चाचणी ०२)",
     examType: "POLICE_BHARTI",
     questionCount: 100,
     durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
-    isFree: false,
-    price: 1,
+    isFree: true,
+    price: 0,
     description:
-      "महाराष्ट्राचा इतिहास, भूगोल, राज्यघटना व अंकगणित आधारित पोलीस भरती सराव चाचणी (₹1 Razorpay Live Test).",
+      "महाराष्ट्राचा इतिहास, भूगोल, राज्यघटना व अंकगणित आधारित पोलीस भरती मोफत सराव चाचणी.",
     preferredSubjects: ["history", "geography", "constitution", "mathematics", "marathi"],
   },
   {

@@ -343,7 +343,9 @@ export const api = {
   },
 
   checkAppVersion(currentVersionCode: number) {
-    return request<AppVersionManifestDto>(`/api/app/version?versionCode=${currentVersionCode}`);
+    return request<AppVersionManifestDto>(
+      `/api/app/version?versionCode=${currentVersionCode}&t=${Date.now()}`,
+    );
   },
 
   workspaceRequest<T>(

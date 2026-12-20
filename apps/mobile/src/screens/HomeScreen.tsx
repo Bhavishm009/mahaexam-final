@@ -64,7 +64,11 @@ export function HomeScreen() {
     examsLoading,
     attemptStarting,
     startingExamId,
+    installedVersion,
     updateManifest,
+    downloadProgress,
+    updateError,
+    installAppUpdate,
     can,
     refreshExams,
     startExam,
@@ -83,28 +87,95 @@ export function HomeScreen() {
       contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 16 }}
       refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
     >
-      {/* Auto-Update Alert Card */}
+      {/* Auto-Update Notification Banner on Main Screen */}
       {updateManifest?.updateAvailable ? (
-        <ClayCard
-          onPress={() => setActiveTab("updates")}
-          backgroundColor={`${palette.secondary}18`}
-          borderColor={`${palette.secondary}66`}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <Sparkles size={26} color={palette.secondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: "800", fontSize: 15, color: palette.secondary }}>
-                {isMarathi
-                  ? `नवीन अपडेट उपलब्ध (v${updateManifest.latestVersionName})`
-                  : `App Update Ready (v${updateManifest.latestVersionName})`}
+        <ClayCard backgroundColor={`${palette.secondary}18`} borderColor={`${palette.secondary}88`}>
+          <View style={{ gap: 10 }}>
+            <Pressable
+              onPress={() => setActiveTab("updates")}
+              style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+            >
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 12,
+                  backgroundColor: `${palette.secondary}26`,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Sparkles size={22} color={palette.secondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontWeight: "900", fontSize: 15, color: palette.secondary }}>
+                  {isMarathi
+                    ? `नवीन Android अपडेट उपलब्ध! (v${updateManifest.latestVersionName})`
+                    : `New Android Update Available! (v${updateManifest.latestVersionName})`}
+                </Text>
+                <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
+                  {`v${installedVersion.versionName} → v${updateManifest.latestVersionName}${
+                    updateManifest.forceUpdate
+                      ? isMarathi
+                        ? " · आवश्यक अपडेट"
+                        : " · Required"
+                      : ""
+                  }`}
+                </Text>
+              </View>
+              <ArrowRight size={18} color={palette.secondary} />
+            </Pressable>
+
+            <Text style={{ fontSize: 13, color: palette.foreground, lineHeight: 19 }}>
+              {isMarathi
+                ? updateManifest.releaseNotesMr ||
+                  updateManifest.releaseNotes ||
+                  "नवीन फीचर्स आणि सुधारणांसह नवीनतम आवृत्ती आता उपलब्ध आहे."
+                : updateManifest.releaseNotes ||
+                  "A newer Android release is ready with improvements."}
+            </Text>
+
+            {!!updateError && (
+              <Text style={{ fontSize: 12, color: palette.danger, fontWeight: "700" }}>
+                {updateError}
               </Text>
-              <Text style={{ fontSize: 13, color: palette.foreground, marginTop: 2 }}>
-                {isMarathi
-                  ? "डाउनलोड आणि इन्स्टॉल करण्यासाठी येथे टॅप करा."
-                  : "Tap to download and install automatically."}
-              </Text>
-            </View>
-            <ArrowRight size={20} color={palette.secondary} />
+            )}
+
+            {downloadProgress !== null ? (
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: palette.secondary }}>
+                  {isMarathi
+                    ? `अपडेट डाउनलोड होत आहे: ${downloadProgress}%`
+                    : `Downloading update: ${downloadProgress}%`}
+                </Text>
+                <View
+                  style={{
+                    height: 8,
+                    borderRadius: 6,
+                    backgroundColor: palette.border,
+                    overflow: "hidden",
+                  }}
+                >
+                  <View
+                    style={{
+                      width: `${Math.min(100, Math.max(4, downloadProgress))}%`,
+                      height: "100%",
+                      backgroundColor: palette.secondary,
+                    }}
+                  />
+                </View>
+              </View>
+            ) : (
+              <ClayButton
+                title={
+                  isMarathi
+                    ? `आता अपडेट करा (v${updateManifest.latestVersionName})`
+                    : `Update Now (v${updateManifest.latestVersionName})`
+                }
+                color={palette.secondary}
+                onPress={() => void installAppUpdate()}
+              />
+            )}
           </View>
         </ClayCard>
       ) : null}
