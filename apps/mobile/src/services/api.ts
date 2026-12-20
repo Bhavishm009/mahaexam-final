@@ -72,11 +72,28 @@ export const api = {
   fetchPushProject() {
     return request<{ projectId: string | null }>("/api/app/push-registration");
   },
-  registerPushDevice(token: string, versionCode: number) {
-    return request<{ registered: boolean }>("/api/app/push-registration", {
+  registerPushDevice(
+    payload: {
+      token: string;
+      installKey: string;
+      versionCode: number;
+      versionName?: string;
+      pushProvider?: string;
+      notificationsEnabled?: boolean;
+      deviceName?: string;
+    },
+    authToken?: string | null,
+  ) {
+    return request<{ registered: boolean; key?: string }>("/api/app/push-registration", {
       method: "POST",
-      body: { token, versionCode, platform: "android" },
+      token: authToken || null,
+      body: { ...payload, platform: "android" },
     });
+  },
+  fetchAppAlerts() {
+    return request<{
+      alerts: { id: string; title: string; body: string; url?: string; createdAt: string }[];
+    }>("/api/app/alerts");
   },
   baseUrl: BASE,
 

@@ -30,71 +30,89 @@ export async function POST(request) {
     }
 
     const user = await findUserByResetIdentifier(identifier);
-    if (user && user.status === "ACTIVE" && user.email) {
-      const cleanEmail = user.email.toLowerCase().trim();
-      const redisKey = `pwd_reset:${cleanEmail}`;
-      const existing = await redisGet(redisKey);
-
-      if (existing && Date.now() - Number(existing.createdAt || 0) < 45000) {
-        const waitSecs = Math.ceil((45000 - (Date.now() - Number(existing.createdAt || 0))) / 1000);
-        return NextResponse.json(
-          { error: `कृपया ${waitSecs} सेकंद प्रतीक्षा करा.` },
-          { status: 429 },
-        );
-      }
-
-      const otp = String(crypto.randomInt(100000, 999999));
-      await redisSet(
-        redisKey,
+    if (!user) {
+      return NextResponse.json(
         {
+          error:
+            "Account is not registered with this email or mobile number. Please sign up first.",
+          code: "ACCOUNT_NOT_FOUND",
+        },
+        { status: 404 },
+      );
+    }
+    if (user.status !== "ACTIVE") {
+      return NextResponse.json(
+        { error: "Your account is currently suspended.", code: "USER_SUSPENDED" },
+        { status: 403 },
+      );
+    }
+    if (!user.email) {
+      return NextResponse.json(
+        {
+          error: "No email address is registered on this account to send reset OTP.",
+          code: "EMAIL_MISSING",
+        },
+        { status: 400 },
+      );
+    }
+
+    const cleanEmail = user.email.toLowerCase().trim();
+    const redisKey = `pwd_reset:${cleanEmail}`;
+    const existing = await redisGet(redisKey);
+
+    if (existing && Date.now() - Number(existing.createdAt || 0) < 45000) {
+      const waitSecs = Math.ceil((45000 - (Date.now() - Number(existing.createdAt || 0))) / 1000);
+      return NextResponse.json(
+        { error: `कृपया ${waitSecs} सेकंद प्रतीक्षा करा.` },
+        { status: 429 },
+      );
+    }
+
+    const otp = String(crypto.randomInt(100000, 999999));
+    await redisSet(
+      redisKey,
+      {
+        userId: user.id,
+        email: cleanEmail,
+        otpHash: hashResetOtp(cleanEmail, otp),
+        createdAt: Date.now(),
+        expiresAt: Date.now() + 5 * 60 * 1000,
+        attempts: 0,
+      },
+      300,
+    );
+
+    const mailRes = await sendOtpEmail({
+      to: cleanEmail,
+      otp,
+      userName: user.name || "MahaExam User",
+    });
+
+    await prisma.emailDelivery
+      .create({
+        data: {
           userId: user.id,
           email: cleanEmail,
-          otpHash: hashResetOtp(cleanEmail, otp),
-          createdAt: Date.now(),
-          expiresAt: Date.now() + 5 * 60 * 1000,
-          attempts: 0,
+          template: "PASSWORD_RESET_OTP",
+          subject: `${otp} हा तुमचा MahaExam पासवर्ड रिसेट OTP आहे`,
+          status: mailRes?.success ? "SENT" : "FAILED",
+          sentAt: new Date(),
         },
-        300,
+      })
+      .catch(() => {});
+
+    if (!mailRes?.success && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "ईमेल पाठवण्यात अडचण आली. कृपया थोड्या वेळाने प्रयत्न करा." },
+        { status: 503 },
       );
-
-      const mailRes = await sendOtpEmail({
-        to: cleanEmail,
-        otp,
-        userName: user.name || "MahaExam User",
-      });
-
-      await prisma.emailDelivery
-        .create({
-          data: {
-            userId: user.id,
-            email: cleanEmail,
-            template: "PASSWORD_RESET_OTP",
-            subject: `${otp} हा तुमचा MahaExam पासवर्ड रिसेट OTP आहे`,
-            status: mailRes?.success ? "SENT" : "FAILED",
-            sentAt: new Date(),
-          },
-        })
-        .catch(() => {});
-
-      if (!mailRes?.success && process.env.NODE_ENV === "production") {
-        return NextResponse.json(
-          { error: "ईमेल पाठवण्यात अडचण आली. कृपया थोड्या वेळाने प्रयत्न करा." },
-          { status: 503 },
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        maskedEmail: maskEmail(cleanEmail),
-        expiresInMinutes: 10,
-        message: `तुमच्या ईमेलवर (${maskEmail(cleanEmail)}) ६-अंकी OTP पाठवण्यात आला आहे.`,
-      });
     }
 
     return NextResponse.json({
       success: true,
+      maskedEmail: maskEmail(cleanEmail),
       expiresInMinutes: 10,
-      message: "जर खाते नोंदणीकृत असेल तर ६-अंकी OTP तुमच्या ईमेलवर पाठवण्यात आला आहे.",
+      message: `तुमच्या ईमेलवर (${maskEmail(cleanEmail)}) ६-अंकी OTP पाठवण्यात आला आहे.`,
     });
   } catch (error) {
     console.error("Forgot password error:", error);

@@ -1,14 +1,14 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 22,
-  "latestVersionName": "1.7.0",
+  "latestVersionCode": 23,
+  "latestVersionName": "1.7.1",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "MahaExam 1.7.0: New Android release.",
-  "releaseNotesMr": "MahaExam 1.7.0: नवीन अँड्रॉइड आवृत्ती.",
-  "fileSizeBytes": 35192394,
-  "publishedAt": "2026-12-20T15:35:26.336Z",
-  "mobileSourceHash": "d96e83c99724bfedaf8dda74f51a493829d22acb294f911a6f7ea5c931e9f887",
-  "apkSha256": "2e0d11a04bd12a3d3c56a7225e8484a05d211910b97a282edeeef2a5cf344048"
+  "releaseNotes": "MahaExam 1.7.1: New Android release.",
+  "releaseNotesMr": "MahaExam 1.7.1: नवीन अँड्रॉइड आवृत्ती.",
+  "fileSizeBytes": 35202154,
+  "publishedAt": "2026-12-20T16:44:16.040Z",
+  "mobileSourceHash": "a9d32da708efd49eacd62a7acda358f542dcb3036389fa0154c0d9812912ac05",
+  "apkSha256": "641f8c10a777d4416c957f328a778cae44eebd79d8656ce7af6151fb9afc4f84"
 }

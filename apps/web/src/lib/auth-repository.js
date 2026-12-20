@@ -163,8 +163,11 @@ export async function loginUser({ email, identifier, phone, password }) {
     },
   });
 
-  if (!user || !user.passwordHash) {
-    throw new Error("INVALID_CREDENTIALS");
+  if (!user) {
+    throw new Error("ACCOUNT_NOT_FOUND");
+  }
+  if (!user.passwordHash) {
+    throw new Error("PASSWORD_NOT_SET");
   }
   if (user.status !== "ACTIVE") {
     throw new Error("USER_SUSPENDED");

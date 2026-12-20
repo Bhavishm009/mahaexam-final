@@ -13,86 +13,8 @@ function shuffleArray(items) {
 
 export async function runCompleteDatabaseSeed(prismaClient) {
   console.warn(
-    "🌱 Resetting dummy academies/tests & seeding 24 LIVE exams with 100% REAL non-duplicate questions...",
+    "🌱 Non-destructive seed: preserving all existing users, passkeys, attempts, academies, and results...",
   );
-
-  // 1. Clean out ALL dummy coaching academies & test/synthetic exams safely
-  const dummyOrganizations = await prismaClient.organization.findMany({
-    select: { id: true, slug: true, name: true },
-  });
-  if (dummyOrganizations.length > 0) {
-    console.warn(`🧹 Removing ${dummyOrganizations.length} organization/academy records...`);
-    await prismaClient.batchMembership.deleteMany({});
-    await prismaClient.batchExamAssignment.deleteMany({});
-    await prismaClient.coachingInvite.deleteMany({});
-    await prismaClient.coachingExamProduct.deleteMany({});
-    await prismaClient.coachingBatch.deleteMany({});
-    await prismaClient.batchStudent.deleteMany({});
-    await prismaClient.batch.deleteMany({});
-    await prismaClient.teacherProfile.deleteMany({});
-    await prismaClient.coachingSubscription.deleteMany({});
-    await prismaClient.subscription.deleteMany({});
-    await prismaClient.coachingAuditLog.deleteMany({});
-    await prismaClient.coachingNotification.deleteMany({});
-    await prismaClient.marketplaceTransfer.deleteMany({});
-    await prismaClient.coachingPayoutAccount.deleteMany({});
-    await prismaClient.user.updateMany({ data: { organizationId: null } });
-    await prismaClient.studentProfile.updateMany({ data: { coachingStatus: "INDIVIDUAL" } });
-    await prismaClient.organization.deleteMany({});
-  }
-
-  // 2. Clean old exams, attempts, results, questions before user purge (FK order)
-  console.warn("🧹 Purging old exams, attempts, and resetting clean 50-100Q bank...");
-  await prismaClient.examAttemptEvent.deleteMany({});
-  await prismaClient.examAttemptAnswer.deleteMany({});
-  await prismaClient.attemptAnswer.deleteMany({});
-  await prismaClient.attemptQuestion.deleteMany({});
-  await prismaClient.examViolation.deleteMany({});
-  await prismaClient.examResultSubject.deleteMany({});
-  await prismaClient.examResultSummary.deleteMany({});
-  await prismaClient.subjectResult.deleteMany({});
-  await prismaClient.examResult.deleteMany({});
-  await prismaClient.resultSubject.deleteMany({});
-  await prismaClient.result.deleteMany({});
-  await prismaClient.examAttempt.deleteMany({});
-  await prismaClient.examPurchase.deleteMany({});
-  await prismaClient.examEntitlement.deleteMany({});
-  await prismaClient.paymentOrder.deleteMany({});
-  await prismaClient.payment.deleteMany({});
-  await prismaClient.examQuestionSnapshot.deleteMany({});
-  await prismaClient.examQuestion.deleteMany({});
-  await prismaClient.examStudent.deleteMany({});
-  await prismaClient.examBatch.deleteMany({});
-  await prismaClient.examDraftQuestion.deleteMany({});
-  await prismaClient.examDraft.deleteMany({});
-  await prismaClient.examNotification.deleteMany({});
-  await prismaClient.globalExamNotification.deleteMany({});
-  await prismaClient.examCalendarEvent.deleteMany({});
-  await prismaClient.examLeaderboard.deleteMany({});
-  await prismaClient.examSection.deleteMany({});
-  await prismaClient.examQuestionPool.deleteMany({});
-  await prismaClient.examPublishAudit.deleteMany({});
-  await prismaClient.exam.deleteMany({});
-  await prismaClient.questionBankQuestion.deleteMany({});
-  await prismaClient.questionTagMap.deleteMany({});
-  await prismaClient.questionOption.deleteMany({});
-  await prismaClient.question.deleteMany({});
-
-  // Keep ONLY one Super Admin user (bhavishm009@gmail.com) and purge all other/test users
-  await prismaClient.auditLog.deleteMany({});
-  await prismaClient.passkeyCredential.deleteMany({});
-  await prismaClient.authSession.deleteMany({});
-  await prismaClient.pushSubscription.deleteMany({});
-  await prismaClient.notification.deleteMany({});
-  await prismaClient.studentNotification.deleteMany({});
-  await prismaClient.studentPerformanceSnapshot.deleteMany({});
-  await prismaClient.purchase.deleteMany({});
-  await prismaClient.studentProfile.deleteMany({
-    where: { user: { email: { not: "bhavishm009@gmail.com" } } },
-  });
-  await prismaClient.user.deleteMany({
-    where: { email: { not: "bhavishm009@gmail.com" } },
-  });
 
   let superAdmin = await prismaClient.user.findUnique({
     where: { email: "bhavishm009@gmail.com" },
@@ -185,12 +107,25 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     })
     .catch(() => {});
 
-  // 4. Insert all Curated Real Questions in batched chunks
-  const realQuestions = getAllCuratedRealQuestions();
-  console.warn(`📚 Curated real unique questions ready: ${realQuestions.length}`);
+  // 4. Insert missing Curated Real Questions in batched chunks (skip already existing)
+  const existingQuestions = await prismaClient.question.findMany({
+    include: { options: true, subject: { select: { slug: true } } },
+  });
+  const existingQuestionTexts = new Set(existingQuestions.map((q) => q.questionText));
+  const realQuestions = getAllCuratedRealQuestions().filter(
+    (q) => !existingQuestionTexts.has(q.qText),
+  );
+  console.warn(`📚 Missing curated questions to insert: ${realQuestions.length}`);
 
   const insertedBySubject = {};
-  const allInserted = [];
+  const allInserted = existingQuestions.map((q) => ({
+    ...q,
+    subjectSlug: q.subject?.slug || "general-knowledge",
+  }));
+  for (const enriched of allInserted) {
+    if (!insertedBySubject[enriched.subjectSlug]) insertedBySubject[enriched.subjectSlug] = [];
+    insertedBySubject[enriched.subjectSlug].push(enriched);
+  }
   const CHUNK_SIZE = 20;
 
   for (let i = 0; i < realQuestions.length; i += CHUNK_SIZE) {
@@ -284,8 +219,13 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     return chosen;
   }
 
+  const existingExamSlugs = new Set(
+    (await prismaClient.exam.findMany({ select: { slug: true } })).map((e) => e.slug),
+  );
+
   for (let i = 0; i < REAL_EXAM_BLUEPRINTS.length; i++) {
     const bp = REAL_EXAM_BLUEPRINTS[i];
+    if (existingExamSlugs.has(bp.slug)) continue;
     const targetCount = bp.questionCount || 50;
     const assignedQuestions = pickQuestionsForExam(bp.preferredSubjects, targetCount, i);
 
@@ -360,39 +300,8 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     );
   }
 
-  // Create welcome/exam live notification for active students so notifications work out of the box
-  const activeStudents = await prismaClient.user.findMany({
-    where: { status: "ACTIVE" },
-    select: { id: true },
-  });
-  await prismaClient.notification.deleteMany({});
-  if (activeStudents.length > 0) {
-    await prismaClient.notification.createMany({
-      data: activeStudents.flatMap((u) => [
-        {
-          userId: u.id,
-          studentId: u.id,
-          title: "24 LIVE Real-Question Exams Ready!",
-          message:
-            "Police Bharti, MPSC, Talathi, ZP, Vanrakshak, Saralseva आणि Official PYQ परीक्षा अस्सल प्रश्नांसह सुरू झाल्या आहेत.",
-          type: "EXAM",
-          data: { route: "exams", category: "all" },
-        },
-        {
-          userId: u.id,
-          studentId: u.id,
-          title: "MahaExam Notification Alerts Active",
-          message:
-            "नवीन भरती जाहिराती, सराव परीक्षा आणि निकालांच्या त्वरित सूचना आता तुमच्या डिव्हाइसवर मिळतील.",
-          type: "SYSTEM",
-          data: { route: "notifications" },
-        },
-      ]),
-    });
-  }
-
   console.warn(
-    `🎉 Database cleanly seeded: 0 dummy academies, ${REAL_EXAM_BLUEPRINTS.length} LIVE exams, ${allInserted.length} 100% real unique questions.`,
+    `🎉 Non-destructive seed complete: existing users & exams preserved, ${allInserted.length} total real questions ready.`,
   );
   return {
     examsCount: REAL_EXAM_BLUEPRINTS.length,

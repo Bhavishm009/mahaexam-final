@@ -9,6 +9,9 @@ const KEY_LANG = "mahaexam_lang";
 const KEY_THEME = "mahaexam_theme_mode";
 const KEY_REDUCED_MOTION = "mahaexam_reduced_motion";
 const KEY_SEEN_NOTIFS = "mahaexam_seen_notifs";
+const KEY_INSTALL_KEY = "mahaexam_install_key";
+const KEY_NOTIF_PROMPTED = "mahaexam_notif_prompted";
+const KEY_SEEN_BROADCASTS = "mahaexam_seen_broadcasts";
 
 export const storage = {
   async getToken(): Promise<string | null> {
@@ -103,5 +106,52 @@ export const storage = {
     for (const id of ids) existing.add(id);
     const trimmed = Array.from(existing).slice(-200);
     await AsyncStorage.setItem(KEY_SEEN_NOTIFS, JSON.stringify(trimmed));
+  },
+
+  async getOrCreateInstallKey(): Promise<string> {
+    let existing: string | null = null;
+    try {
+      existing = await SecureStore.getItemAsync(KEY_INSTALL_KEY);
+    } catch {
+      existing = await AsyncStorage.getItem(KEY_INSTALL_KEY);
+    }
+    if (existing && /^MahaInstall\[[A-Za-z0-9_-]{8,80}\]$/.test(existing)) {
+      return existing;
+    }
+    const rand = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+    const created = `MahaInstall[${rand}]`;
+    try {
+      await SecureStore.setItemAsync(KEY_INSTALL_KEY, created);
+    } catch {
+      await AsyncStorage.setItem(KEY_INSTALL_KEY, created);
+    }
+    return created;
+  },
+
+  async wasNotifPrompted(): Promise<boolean> {
+    return (await AsyncStorage.getItem(KEY_NOTIF_PROMPTED)) === "true";
+  },
+
+  async markNotifPrompted(): Promise<void> {
+    await AsyncStorage.setItem(KEY_NOTIF_PROMPTED, "true");
+  },
+
+  async getSeenBroadcastIds(): Promise<Set<string>> {
+    try {
+      const raw = await AsyncStorage.getItem(KEY_SEEN_BROADCASTS);
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  },
+
+  async addSeenBroadcastIds(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const existing = await this.getSeenBroadcastIds();
+    for (const id of ids) existing.add(id);
+    await AsyncStorage.setItem(
+      KEY_SEEN_BROADCASTS,
+      JSON.stringify(Array.from(existing).slice(-100)),
+    );
   },
 };

@@ -1,14 +1,31 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, Text, TextInput, View, Pressable } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native";
 import { useApp } from "../context/AppContext";
 import { api } from "../services/api";
 import { getCached, setCached } from "../services/cache";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 
+interface AndroidDeviceItem {
+  id: string;
+  token: string;
+  pushProvider: string;
+  notificationsEnabled: boolean;
+  deviceName?: string | null;
+  versionName?: string | null;
+  versionCode: number;
+  lastSeenAt: string;
+  user?: { name?: string | null; email?: string | null; role?: string | null } | null;
+}
+
 interface PushStats {
   activeSubscriptions: number;
   totalSubscriptions: number;
   studentSubscriptions: number;
+  androidDevices?: number;
+  androidNotifEnabled?: number;
+  expoPushDevices?: number;
+  linkedAndroidUsers?: number;
+  recentAndroidDevices?: AndroidDeviceItem[];
   vapidConfigured: boolean;
 }
 
@@ -103,15 +120,15 @@ export function BroadcastScreen() {
       }
     >
       <Text style={{ color: palette.foreground, fontSize: 22, fontWeight: "900" }}>
-        {isMarathi ? "पुश सूचना प्रसारण" : "Push notification broadcast"}
+        {isMarathi ? "पुश सूचना व Android की" : "Push broadcast & Android keys"}
       </Text>
       {stats && (
         <ClayCard>
           <Text style={{ color: palette.foreground, fontWeight: "800", marginBottom: 6 }}>
-            {isMarathi ? "सब्सक्राइबर आकडेवारी" : "Subscriber reach"}
+            {isMarathi ? "सब्सक्राइबर व अ‍ॅप इंस्टॉल" : "Subscriber & Android installs"}
           </Text>
           <Text style={{ color: palette.mutedForeground }}>
-            {`Active devices: ${stats.activeSubscriptions} · Students: ${stats.studentSubscriptions} · Total: ${stats.totalSubscriptions}`}
+            {`Web Push: ${stats.activeSubscriptions} · Android Installs: ${stats.androidDevices ?? 0} · Permission Granted: ${stats.androidNotifEnabled ?? 0} · Expo Push: ${stats.expoPushDevices ?? 0}`}
           </Text>
           <Text
             style={{
@@ -121,7 +138,9 @@ export function BroadcastScreen() {
               marginTop: 6,
             }}
           >
-            {stats.vapidConfigured ? "Web/Device Push Ready" : "VAPID / Push keys not configured"}
+            {stats.vapidConfigured
+              ? "Web Push + Android Alert Sync Active"
+              : "Android Alert Sync Active (VAPID keys missing for Web)"}
           </Text>
         </ClayCard>
       )}
@@ -227,6 +246,31 @@ export function BroadcastScreen() {
           />
         </View>
       </ClayCard>
+      {!!stats?.recentAndroidDevices?.length && (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: palette.foreground, fontSize: 16, fontWeight: "800" }}>
+            {isMarathi ? "नोंदणीकृत Android डिव्हाइस" : "Registered Android notification keys"}
+          </Text>
+          {stats.recentAndroidDevices.map((d) => (
+            <ClayCard key={d.id}>
+              <Text style={{ color: palette.foreground, fontWeight: "800", fontSize: 14 }}>
+                {d.user?.name || d.user?.email || d.deviceName || "Guest Android Install"}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ color: palette.mutedForeground, fontSize: 12, marginTop: 2 }}
+              >
+                {d.token}
+              </Text>
+              <Text
+                style={{ color: palette.primary, fontSize: 11, fontWeight: "700", marginTop: 4 }}
+              >
+                {`${d.pushProvider} · v${d.versionName || d.versionCode} · ${d.notificationsEnabled ? "Permission ON" : "Permission OFF"}`}
+              </Text>
+            </ClayCard>
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }

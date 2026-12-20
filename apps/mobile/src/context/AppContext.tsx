@@ -1,7 +1,7 @@
 import { registerAndroidPushDevice } from "../services/android-push";
 import { notificationDestination } from "../services/notification-destination";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Alert, AppState, useColorScheme } from "react-native";
+import { Alert, AppState, Platform, useColorScheme } from "react-native";
 import * as Notifications from "expo-notifications";
 import {
   hasPermission,
@@ -214,6 +214,27 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+async function syncPlatformBroadcastAlerts(checkPermissionFirst: boolean) {
+  try {
+    const res = await api.fetchAppAlerts();
+    const alerts = res.alerts || [];
+    if (!alerts.length) return;
+    const seen = await storage.getSeenBroadcastIds();
+    const unseen = alerts.filter((a) => !seen.has(a.id));
+    if (!unseen.length) return;
+    const allowed = checkPermissionFirst ? await getNotificationPermissionStatus() : true;
+    if (allowed) {
+      await showLocalNotification({
+        title: unseen[0].title,
+        body: unseen[0].body,
+        channelId: CHANNELS.EXAMS,
+        tab: "notifications",
+      }).catch(() => {});
+    }
+    await storage.addSeenBroadcastIds(unseen.map((a) => a.id));
+  } catch {}
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [booting, setBooting] = useState(true);
@@ -421,19 +442,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       await setupNotificationChannels();
       void registerReleaseChecks();
-      void registerAndroidPushDevice().catch(() => {});
-      const [lang, theme, rm, session, permGranted, bioCaps, savedBio, bioLock] = await Promise.all(
-        [
+      const [lang, theme, rm, session, existingPerm, prompted, bioCaps, savedBio, bioLock] =
+        await Promise.all([
           storage.getLanguage(),
           storage.getThemeMode(),
           storage.getReducedMotion(),
           storage.getSession(),
           getNotificationPermissionStatus(),
+          storage.wasNotifPrompted(),
           getBiometricCapabilities(),
           getSavedBiometricCredential(),
           getBiometricAppLock(),
-        ],
-      );
+        ]);
+      let permGranted = existingPerm;
+      if (Platform.OS === "android" && !permGranted && !prompted) {
+        await storage.markNotifPrompted();
+        permGranted = await requestNotificationPermission().catch(() => false);
+      }
+      void registerAndroidPushDevice(session.token).catch(() => {});
       if (!mounted) return;
       setLanguageState(lang);
       setThemeModeState(theme);
@@ -460,6 +486,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshExams();
       refreshJobsAndBlogs();
       checkForUpdates(true);
+      if (permGranted) void syncPlatformBroadcastAlerts(false);
 
       if (session.token && session.user) {
         try {
@@ -508,7 +535,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void checkForUpdates(true);
+      if (state === "active") {
+        void checkForUpdates(true);
+        void syncPlatformBroadcastAlerts(true);
+      }
     });
     const timer = setInterval(
       () => {
@@ -724,6 +754,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToken(sessionToken);
     setUser(sessionUser);
     setPermissions(perms);
+    void registerAndroidPushDevice(sessionToken).catch(() => {});
 
     const pendingExam = pendingExamIdRef.current;
     pendingExamIdRef.current = null;
@@ -897,7 +928,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const requestOsNotificationPermission = async () => {
     const ok = await requestNotificationPermission();
     setNotifPermissionGranted(ok);
-    if (ok) void registerAndroidPushDevice().catch(() => {});
+    void registerAndroidPushDevice(tokenRef.current).catch(() => {});
     return ok;
   };
 

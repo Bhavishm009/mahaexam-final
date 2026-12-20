@@ -9,13 +9,34 @@ datasource db {
 }
 
 model MobilePushDevice {
-  id                  String   @id @default(uuid(7))
-  token               String   @unique
-  platform            String
-  versionCode         Int
-  notifiedVersionCode Int      @default(0)
-  createdAt           DateTime @default(now())
-  lastSeenAt          DateTime @updatedAt
+  id                   String   @id @default(uuid(7))
+  token                String   @unique
+  installKey           String?  @unique
+  userId               String?
+  user                 User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  platform             String
+  pushProvider         String   @default("INSTALL_SYNC")
+  notificationsEnabled Boolean  @default(false)
+  deviceName           String?
+  versionName          String?
+  versionCode          Int
+  notifiedVersionCode  Int      @default(0)
+  createdAt            DateTime @default(now())
+  lastSeenAt           DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model PlatformBroadcast {
+  id          String   @id @default(uuid(7))
+  title       String
+  body        String
+  url         String   @default("/exams")
+  target      String   @default("all")
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
 }
 
 model MobileReleaseAnnouncement {
@@ -194,6 +215,7 @@ model User {
   examEntitlements           ExamEntitlement[]           @relation("ExamEntitlementStudent")
   batchMemberships           BatchMembership[]
   pushSubscriptions          PushSubscription[]
+  mobilePushDevices          MobilePushDevice[]
   passkeys                   PasskeyCredential[]
   mfaEnabled                 Boolean                     @default(false)
   mfaSecret                  String?

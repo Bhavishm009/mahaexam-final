@@ -52,13 +52,33 @@ export async function POST(request) {
     return response;
   } catch (error) {
     console.error("Login error:", error);
-    const messages = {
-      INVALID_CREDENTIALS: "Invalid email or password.",
-      USER_SUSPENDED: "Your account is currently suspended.",
+    const errorMap = {
+      ACCOUNT_NOT_FOUND: {
+        status: 404,
+        message:
+          "Account is not registered with this email or mobile number. Please sign up first.",
+      },
+      PASSWORD_NOT_SET: {
+        status: 400,
+        message:
+          "Password is not set on this account. Please sign in with Passkey or use Forgot Password.",
+      },
+      INVALID_CREDENTIALS: {
+        status: 401,
+        message: "Incorrect password. Please try again or use Forgot Password.",
+      },
+      USER_SUSPENDED: {
+        status: 403,
+        message: "Your account is currently suspended.",
+      },
     };
+    const mapped = errorMap[error.message];
     return NextResponse.json(
-      { error: messages[error.message] || "Unable to sign in." },
-      { status: 401 },
+      {
+        error: mapped?.message || "Unable to sign in.",
+        code: mapped ? error.message : "LOGIN_FAILED",
+      },
+      { status: mapped?.status || 401 },
     );
   }
 }
