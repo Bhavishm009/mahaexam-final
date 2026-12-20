@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -15,8 +15,11 @@ import { AttemptScreen } from "./src/screens/AttemptScreen";
 import { ResultsScreen } from "./src/screens/ResultsScreen";
 import { JobsAndBlogsScreen, NotificationsScreen } from "./src/screens/JobsAndAlertsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
-import { AdminScreen } from "./src/screens/AdminScreen";
-import { PortalScreen } from "./src/screens/PortalScreen";
+import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { AcademyScreen } from "./src/screens/AcademyScreen";
+import { StudentInsightsScreen } from "./src/screens/StudentInsightsScreen";
+import { toolLabels, toolsForRole, type ToolKey } from "./src/services/workspace-tools";
+import { PortalScreen, type PortalHandle } from "./src/screens/PortalScreen";
 
 function MainShell() {
   const {
@@ -32,12 +35,21 @@ function MainShell() {
     isMarathi,
   } = useApp();
 
+  const portalRef = useRef<PortalHandle>(null);
+  const [workspaceTool, setWorkspaceTool] = useState<ToolKey | null>(null);
+  const staff = toolsForRole(user?.role).length > 0;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [contentSection, setContentSection] = useState<"jobs" | "blogs">("jobs");
 
-  function navigateFromDrawer(destination: DrawerDestination) {
+  function navigateFromDrawer(destination: DrawerDestination, tool?: ToolKey) {
     setDrawerOpen(false);
-    if (destination === "jobs" || destination === "blogs") {
+    if (destination === "workspace") {
+      setWorkspaceTool(null);
+      setActiveTab("home");
+    } else if (destination === "portal") {
+      setWorkspaceTool(tool || null);
+      setActiveTab("portal");
+    } else if (destination === "jobs" || destination === "blogs") {
       setContentSection(destination);
       setActiveTab("jobs");
     } else {
@@ -56,6 +68,7 @@ function MainShell() {
         return true;
       }
       if (activeAttempt) return false;
+      if (activeTab === "portal" && portalRef.current?.goBack()) return true;
       if (activeTab !== "home") {
         setActiveTab("home");
         return true;
@@ -83,7 +96,6 @@ function MainShell() {
     );
   }
 
-  // Clean 4-tab primary bottom bar
   const tabs: TabDef[] = [
     {
       key: "home",
@@ -116,158 +128,220 @@ function MainShell() {
       <View style={{ flex: 1, backgroundColor: palette.background }}>
         <StatusBar style={palette.isDark ? "light" : "dark"} />
         <AuthScreen onClose={closeAuthPrompt} />
-        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
-          <AnimatedTabBar
-            tabs={tabs}
-            activeTab={
-              activeTab === "jobs" ||
-              activeTab === "notifications" ||
-              activeTab === "admin" ||
-              activeTab === "updates" ||
-              activeTab === "portal"
-                ? "home"
-                : activeTab
-            }
-            onSelect={(tab) => {
-              closeAuthPrompt();
-              setActiveTab(tab);
-            }}
-          />
-        </SafeAreaView>
+        {!staff && (
+          <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
+            <AnimatedTabBar
+              tabs={tabs}
+              activeTab={
+                activeTab === "jobs" ||
+                activeTab === "notifications" ||
+                activeTab === "admin" ||
+                activeTab === "updates" ||
+                activeTab === "portal" ||
+                activeTab === "settings" ||
+                activeTab === "academy" ||
+                activeTab === "insights" ||
+                activeTab === "payments"
+                  ? "home"
+                  : activeTab
+              }
+              onSelect={(tab) => {
+                closeAuthPrompt();
+                setActiveTab(tab);
+              }}
+            />
+          </SafeAreaView>
+        )}
       </View>
     );
   }
 
   const isSubView =
+    (staff && activeTab === "profile") ||
     activeTab === "jobs" ||
     activeTab === "notifications" ||
     activeTab === "admin" ||
     activeTab === "updates" ||
-    activeTab === "portal";
+    activeTab === "portal" ||
+    activeTab === "settings" ||
+    activeTab === "academy" ||
+    activeTab === "insights" ||
+    activeTab === "payments";
   const subTitle =
-    activeTab === "updates"
+    staff && activeTab === "profile"
       ? isMarathi
-        ? "अ‍ॅप अपडेट्स"
-        : "App updates"
-      : activeTab === "jobs"
+        ? "प्रोफाइल"
+        : "Profile"
+      : activeTab === "insights"
         ? isMarathi
-          ? "भरती जाहिराती व लेख"
-          : "Job Alerts & Guides"
-        : activeTab === "notifications"
+          ? "प्रगती व रँक"
+          : "Progress & ranks"
+        : activeTab === "payments"
           ? isMarathi
-            ? "सूचना (Notifications)"
-            : "Notifications"
-          : activeTab === "portal"
+            ? "माझे पेमेंट्स"
+            : "My payments"
+          : activeTab === "settings"
             ? isMarathi
-              ? "पोर्टल पर्याय"
-              : "Portal tools"
-            : isMarathi
-              ? "अ‍ॅडमिन कन्सोल"
-              : "Admin Console";
+              ? "सेटिंग्ज"
+              : "Settings"
+            : activeTab === "academy"
+              ? isMarathi
+                ? "माझी अकॅडेमी"
+                : "My academy"
+              : activeTab === "portal" && workspaceTool
+                ? toolLabels[workspaceTool][isMarathi ? 1 : 0]
+                : activeTab === "updates"
+                  ? isMarathi
+                    ? "अ‍ॅप अपडेट्स"
+                    : "App updates"
+                  : activeTab === "jobs"
+                    ? isMarathi
+                      ? "भरती जाहिराती व लेख"
+                      : "Job Alerts & Guides"
+                    : activeTab === "notifications"
+                      ? isMarathi
+                        ? "सूचना (Notifications)"
+                        : "Notifications"
+                      : activeTab === "portal"
+                        ? isMarathi
+                          ? "पोर्टल पर्याय"
+                          : "Portal tools"
+                        : isMarathi
+                          ? "अ‍ॅडमिन कन्सोल"
+                          : "Admin Console";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }} edges={["top"]}>
       <StatusBar style={palette.isDark ? "light" : "dark"} />
 
-      <AppHeader>
-        {isSubView ? (
-          <Pressable
-            onPress={() => setActiveTab("home")}
-            accessibilityLabel="Back to Home"
-            style={{
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
-              paddingRight: 12,
-            }}
-          >
-            <ArrowLeft size={21} color={palette.foreground} />
-            <Text style={{ fontSize: 17, fontWeight: "800", color: palette.foreground }}>
-              {subTitle}
-            </Text>
-          </Pressable>
-        ) : (
-          <BrandMark />
-        )}
-
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Pressable
-            onPress={() => setDrawerOpen(true)}
-            accessibilityLabel="Open menu"
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-          >
-            <Menu size={22} color={palette.foreground} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => setActiveTab(activeTab === "notifications" ? "home" : "notifications")}
-            accessibilityLabel="Notifications"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              backgroundColor:
-                activeTab === "notifications" ? palette.primaryContainer : "transparent",
-              alignItems: "center",
-              justifyContent: "center",
-              position: "relative",
-            }}
-          >
-            <Bell
-              size={20}
-              color={activeTab === "notifications" ? palette.primary : palette.mutedForeground}
-            />
-            {unreadCount > 0 ? (
-              <View
+      <View style={{ flex: 1 }}>
+        <AppHeader>
+          {isSubView ? (
+            <Pressable
+              onPress={() => {
+                if (activeTab === "portal" && portalRef.current?.goBack()) return;
+                setActiveTab("home");
+              }}
+              accessibilityLabel={isMarathi ? "मागे" : "Back"}
+              style={{
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+                paddingRight: 12,
+              }}
+            >
+              <ArrowLeft size={21} color={palette.foreground} />
+              <Text
+                numberOfLines={1}
                 style={{
-                  position: "absolute",
-                  top: 7,
-                  right: 7,
-                  minWidth: 16,
-                  height: 16,
-                  borderRadius: 8,
-                  backgroundColor: palette.secondary,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingHorizontal: 3,
+                  flexShrink: 1,
+                  fontSize: 17,
+                  fontWeight: "800",
+                  color: palette.foreground,
                 }}
               >
-                <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
-        </View>
-      </AppHeader>
+                {subTitle}
+              </Text>
+            </Pressable>
+          ) : (
+            <BrandMark />
+          )}
 
-      <View style={{ flex: 1 }}>
-        {activeTab === "home" && <HomeScreen />}
-        {activeTab === "exams" && <ExamsScreen />}
-        {activeTab === "results" && <ResultsScreen />}
-        {activeTab === "jobs" && (
-          <JobsAndBlogsScreen key={contentSection} initialSegment={contentSection} />
-        )}
-        {activeTab === "notifications" && <NotificationsScreen />}
-        {activeTab === "profile" && <ProfileScreen />}
-        {activeTab === "admin" && <AdminScreen />}
-        {activeTab === "updates" && <UpdatesScreen />}
-        {activeTab === "portal" && <PortalScreen />}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Pressable
+              onPress={() => setDrawerOpen((open) => !open)}
+              accessibilityLabel={drawerOpen ? "Close menu" : "Open menu"}
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Menu size={22} color={palette.foreground} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveTab(activeTab === "notifications" ? "home" : "notifications")}
+              accessibilityLabel="Notifications"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                backgroundColor:
+                  activeTab === "notifications" ? palette.primaryContainer : "transparent",
+                alignItems: "center",
+                justifyContent: "center",
+                position: "relative",
+              }}
+            >
+              <Bell
+                size={20}
+                color={activeTab === "notifications" ? palette.primary : palette.mutedForeground}
+              />
+              {unreadCount > 0 ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 7,
+                    right: 7,
+                    minWidth: 16,
+                    height: 16,
+                    borderRadius: 8,
+                    backgroundColor: palette.secondary,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingHorizontal: 3,
+                  }}
+                >
+                  <Text style={{ color: "#FFFFFF", fontSize: 10, fontWeight: "800" }}>
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          </View>
+        </AppHeader>
+
+        <View style={{ flex: 1 }}>
+          {activeTab === "home" &&
+            (staff ? (
+              <PortalScreen tool={null} onMenu={() => setDrawerOpen(true)} />
+            ) : (
+              <HomeScreen />
+            ))}
+          {activeTab === "exams" && <ExamsScreen />}
+          {activeTab === "results" && <ResultsScreen />}
+          {activeTab === "jobs" && (
+            <JobsAndBlogsScreen key={contentSection} initialSegment={contentSection} />
+          )}
+          {activeTab === "notifications" && <NotificationsScreen />}
+          {activeTab === "profile" && <ProfileScreen />}
+          {activeTab === "admin" && <PortalScreen tool={null} onMenu={() => setDrawerOpen(true)} />}
+          {activeTab === "settings" && <SettingsScreen />}
+          {activeTab === "academy" && <AcademyScreen />}
+          {(activeTab === "insights" || activeTab === "payments") && (
+            <StudentInsightsScreen mode={activeTab} />
+          )}
+          {activeTab === "updates" && <UpdatesScreen />}
+          {activeTab === "portal" && (
+            <PortalScreen ref={portalRef} tool={workspaceTool} onMenu={() => setDrawerOpen(true)} />
+          )}
+        </View>
+        <AppDrawer
+          visible={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          onNavigate={navigateFromDrawer}
+        />
       </View>
 
-      <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
-        <AnimatedTabBar
-          tabs={tabs}
-          activeTab={isSubView ? "home" : activeTab}
-          onSelect={setActiveTab}
-        />
-      </SafeAreaView>
-      <AppDrawer
-        visible={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onNavigate={navigateFromDrawer}
-      />
+      {staff ? (
+        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }} />
+      ) : (
+        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
+          <AnimatedTabBar
+            tabs={tabs}
+            activeTab={tabs.some((tab) => tab.key === activeTab) ? activeTab : "home"}
+            onSelect={setActiveTab}
+          />
+        </SafeAreaView>
+      )}
     </SafeAreaView>
   );
 }

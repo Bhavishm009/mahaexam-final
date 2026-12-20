@@ -26,8 +26,10 @@ export async function evaluateAttempt(attemptId) {
     throw new Error("ATTEMPT_NOT_SUBMITTED");
   }
 
-  const existing = await prisma.examResult.findUnique({ where: { attemptId } });
-  const existingSummary = await prisma.examResultSummary.findUnique({ where: { attemptId } });
+  const [existing, existingSummary] = await Promise.all([
+    prisma.examResult.findUnique({ where: { attemptId } }),
+    prisma.examResultSummary.findUnique({ where: { attemptId } }),
+  ]);
   if (existing && existingSummary) {
     return existingSummary;
   }
@@ -151,21 +153,19 @@ export async function evaluateAttempt(attemptId) {
         },
       }));
 
-    if (!existing) {
-      for (const [subjectId, x] of subjects) {
-        await tx.subjectResult.create({
-          data: {
-            resultId: r.id,
-            subjectId,
-            totalQuestions: x.totalQuestions,
-            correctCount: x.correctCount,
-            wrongCount: x.wrongCount,
-            unansweredCount: x.unansweredCount,
-            score: Math.max(0, x.obtained),
-            percentage: pct(Math.max(0, x.obtained), x.total),
-          },
-        });
-      }
+    if (!existing && subjects.size) {
+      await tx.subjectResult.createMany({
+        data: [...subjects].map(([subjectId, x]) => ({
+          resultId: r.id,
+          subjectId,
+          totalQuestions: x.totalQuestions,
+          correctCount: x.correctCount,
+          wrongCount: x.wrongCount,
+          unansweredCount: x.unansweredCount,
+          score: Math.max(0, x.obtained),
+          percentage: pct(Math.max(0, x.obtained), x.total),
+        })),
+      });
     }
 
     const summary =
@@ -216,25 +216,16 @@ export async function rankResult(resultId) {
   if (!result) {
     throw new Error("RESULT_NOT_FOUND");
   }
-  const better = await prisma.examResultSummary.count({
-    where: { examId: result.examId, obtainedMarks: { gt: result.obtainedMarks } },
-  });
-  const total = await prisma.examResultSummary.count({ where: { examId: result.examId } });
+  const [better, total] = await Promise.all([
+    prisma.examResultSummary.count({
+      where: { examId: result.examId, obtainedMarks: { gt: result.obtainedMarks } },
+    }),
+    prisma.examResultSummary.count({ where: { examId: result.examId } }),
+  ]);
   const rank = better + 1;
   const percentile = total <= 1 ? 100 : Math.round(((total - rank) / (total - 1)) * 10000) / 100;
   await prisma.examResult.updateMany({
-    where: {
-      id: {
-        in: (
-          await prisma.examResult.findMany({
-            where: { examId: result.examId },
-            select: { id: true, attemptId: true },
-          })
-        )
-          .filter((x) => x.attemptId === result.attemptId)
-          .map((x) => x.id),
-      },
-    },
+    where: { attemptId: result.attemptId },
     data: { rank, percentile },
   });
   return prisma.examResultSummary.update({ where: { id: result.id }, data: { rank, percentile } });

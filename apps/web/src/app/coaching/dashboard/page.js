@@ -1,8 +1,8 @@
-﻿import { cookies } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE, verifySessionToken } from "@/lib/auth";
 import { auth } from "@/auth";
-import { getCoachingDashboard } from "@/lib/coaching-dashboard-service";
+import { getCoachingDashboard, getTeacherDashboard } from "@/lib/coaching-dashboard-service";
 import { CoachingDashboardClient } from "./coaching-client";
 
 export const metadata = {
@@ -34,10 +34,15 @@ export default async function CoachingDashboardPage() {
 
   let initialData = null;
   try {
-    initialData = await getCoachingDashboard(session);
+    initialData =
+      session.role === "TEACHER"
+        ? await getTeacherDashboard(session)
+        : await getCoachingDashboard(session);
   } catch (error) {
     console.error("Failed to load coaching dashboard on server:", error);
   }
 
-  return <CoachingDashboardClient initialData={initialData} />;
+  return (
+    <CoachingDashboardClient initialData={initialData} isTeacher={session.role === "TEACHER"} />
+  );
 }

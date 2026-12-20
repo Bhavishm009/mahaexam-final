@@ -1,3 +1,4 @@
+import { notificationDestination } from "../services/notification-destination";
 import React, { useState } from "react";
 import { Linking, Modal, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -356,6 +357,7 @@ export function NotificationsScreen() {
     unreadCount,
     notificationsLoading,
     refreshNotifications,
+    setActiveTab,
     markNotificationRead,
     markAllNotificationsRead,
   } = useApp();
@@ -412,7 +414,12 @@ export function NotificationsScreen() {
           return (
             <AnimatedStagger key={n.id} index={idx}>
               <ClayCard
-                onPress={() => unread && markNotificationRead(n.id)}
+                onPress={() => {
+                  if (unread) void markNotificationRead(n.id);
+                  const destination =
+                    notificationDestination(n.data) || (n.examId ? "exams" : null);
+                  if (destination) setActiveTab(destination);
+                }}
                 backgroundColor={unread ? palette.primaryContainer : palette.surface}
                 borderColor={unread ? palette.primary : palette.border}
               >

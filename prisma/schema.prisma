@@ -8,6 +8,24 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model MobilePushDevice {
+  id                  String   @id @default(uuid(7))
+  token               String   @unique
+  platform            String
+  versionCode         Int
+  notifiedVersionCode Int      @default(0)
+  createdAt           DateTime @default(now())
+  lastSeenAt          DateTime @updatedAt
+}
+
+model MobileReleaseAnnouncement {
+  versionCode     Int      @id
+  createdAt       DateTime @default(now())
+  leaseUntil      DateTime @default(now())
+  androidComplete Boolean  @default(false)
+  browserComplete Boolean  @default(false)
+}
+
 enum UserRole {
   SUPER_ADMIN
   COACHING_ADMIN

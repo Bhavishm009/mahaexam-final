@@ -208,6 +208,7 @@ export interface NotificationDto {
   readAt?: string | null;
   createdAt: string;
   examId?: string | null;
+  data?: Record<string, unknown> | null;
 }
 
 export interface JobAlertDto {

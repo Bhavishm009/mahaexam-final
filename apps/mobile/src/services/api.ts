@@ -17,12 +17,21 @@ import {
   type UserDto,
 } from "@mahaexam/shared";
 
+export type AcademySummary = {
+  id: string;
+  name: string;
+  slug: string;
+  district?: string | null;
+  batches?: { id: string; name: string }[];
+  exams?: { id: string; title: string }[];
+};
+
 const BASE = (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) || API_BASE_URL;
 
 async function request<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
     token?: string | null;
     body?: unknown;
   } = {},
@@ -52,6 +61,15 @@ async function request<T>(
 }
 
 export const api = {
+  fetchPushProject() {
+    return request<{ projectId: string | null }>("/api/app/push-registration");
+  },
+  registerPushDevice(token: string, versionCode: number) {
+    return request<{ registered: boolean }>("/api/app/push-registration", {
+      method: "POST",
+      body: { token, versionCode, platform: "android" },
+    });
+  },
   baseUrl: BASE,
 
   updateStudentProfile(
@@ -227,6 +245,34 @@ export const api = {
 
   checkAppVersion(currentVersionCode: number) {
     return request<AppVersionManifestDto>(`/api/app/version?versionCode=${currentVersionCode}`);
+  },
+
+  workspaceRequest<T>(
+    token: string,
+    path: string,
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
+    body?: unknown,
+  ) {
+    return request<T>(path, { token, method, body });
+  },
+
+  fetchMyAcademies(token: string) {
+    return request<{ organizations: AcademySummary[]; hasAcademy: boolean }>(
+      "/api/student/academies",
+      { token },
+    );
+  },
+
+  fetchAcademyDirectory() {
+    return request<{ academies: AcademySummary[] }>("/api/academy-directory");
+  },
+
+  joinAcademy(token: string, code: string) {
+    return request<{ success: boolean; message: string }>("/api/student/academies", {
+      token,
+      method: "POST",
+      body: { code },
+    });
   },
 
   publishEditorialContent(token: string, kind: "jobs" | "blogs", fields: Record<string, unknown>) {

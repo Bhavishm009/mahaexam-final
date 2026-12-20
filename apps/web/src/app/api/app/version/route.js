@@ -1,3 +1,4 @@
+import { announceRelease } from "@/lib/release-announcement";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
@@ -47,6 +48,7 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const currentCode = Number(searchParams.get("versionCode") || 0);
   const manifest = readReleaseManifest();
+  await announceRelease(manifest).catch(() => null);
   const updateAvailable = currentCode > 0 && manifest.latestVersionCode > currentCode;
   const forceRequired =
     manifest.forceUpdate || (currentCode > 0 && currentCode < manifest.minSupportedVersionCode);
@@ -88,7 +90,11 @@ export async function POST(request) {
       publishedAt: new Date().toISOString(),
     };
     fs.writeFileSync(manifestPath, JSON.stringify(updated, null, 2));
-    return NextResponse.json({ success: true, manifest: updated });
+    const announcement =
+      updated.latestVersionCode > existing.latestVersionCode
+        ? await announceRelease(updated).catch(() => ({ failed: true }))
+        : null;
+    return NextResponse.json({ success: true, manifest: updated, announcement });
   } catch (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

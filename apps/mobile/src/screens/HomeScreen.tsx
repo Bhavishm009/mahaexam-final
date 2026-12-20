@@ -132,21 +132,6 @@ export function HomeScreen() {
             }}
           >
             <AnimatedLiveBadge label={`${exams.length} LIVE EXAMS`} color="#34D399" />
-            {user?.role === "SUPER_ADMIN" ? (
-              <Pressable
-                onPress={() => setActiveTab("admin")}
-                style={{
-                  backgroundColor: "rgba(255,255,255,0.16)",
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: RADIUS.pill,
-                }}
-              >
-                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700" }}>
-                  Admin Console
-                </Text>
-              </Pressable>
-            ) : null}
           </View>
 
           <Text style={{ fontSize: 23, fontWeight: "800", color: "#FFFFFF", marginTop: 14 }}>
@@ -167,6 +152,25 @@ export function HomeScreen() {
           />
         </LinearGradient>
       </AnimatedStagger>
+
+      {user?.role === "STUDENT" && (
+        <ClayCard onPress={() => setActiveTab("academy")}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+            <Building2 size={23} color={palette.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.foreground, fontWeight: "800", fontSize: 16 }}>
+                {isMarathi ? "माझी अकॅडेमी" : "My academy"}
+              </Text>
+              <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+                {isMarathi
+                  ? "स्वतंत्र अभ्यास किंवा अकॅडेमी निवडा"
+                  : "Study independently or manage academy enrollment"}
+              </Text>
+            </View>
+            <ArrowRight size={19} color={palette.primary} />
+          </View>
+        </ClayCard>
+      )}
 
       {/* Metrics Trio */}
       <AnimatedStagger index={1}>

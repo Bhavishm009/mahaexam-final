@@ -1,0 +1,12 @@
+name: Announce Android release
+
+on:
+  deployment_status:
+
+jobs:
+  announce:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Announce deployed release
+        run: curl --fail --silent --show-error --retry 3 https://mahaexam-final.vercel.app/api/app/release-announce

@@ -36,7 +36,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export function CoachingDashboardClient({ initialData }) {
+export function CoachingDashboardClient({ initialData, isTeacher }) {
   const [data, setData] = useState(initialData || null);
   const [tab, setTab] = useState("overview");
   const [students, setStudents] = useState([]);
@@ -96,7 +96,7 @@ export function CoachingDashboardClient({ initialData }) {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-            Coaching Academy Dashboard
+            {isTeacher ? "Teaching Dashboard" : "Coaching Academy Dashboard"}
           </h1>
           <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm dark:text-slate-400">
             Manage your coaching institute, students, question banks, and live examinations.
@@ -133,14 +133,16 @@ export function CoachingDashboardClient({ initialData }) {
             <Database className="h-3.5 w-3.5" />
             <span>Question Bank</span>
           </TabsTrigger>
-          <TabsTrigger value="payments" className="gap-2 text-xs">
-            <CreditCard className="h-3.5 w-3.5" />
-            <span>Payments</span>
-          </TabsTrigger>
+          {!isTeacher && (
+            <TabsTrigger value="payments" className="gap-2 text-xs">
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>Payments</span>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="overview">
-          <Overview data={data} />
+          <Overview data={data} isTeacher={isTeacher} />
         </TabsContent>
         <TabsContent value="students">
           <Students students={students} />
@@ -154,18 +156,20 @@ export function CoachingDashboardClient({ initialData }) {
         <TabsContent value="questions">
           <Questions q={questions} />
         </TabsContent>
-        <TabsContent value="payments">
-          <Payments payments={data.recentPayments || []} />
-        </TabsContent>
+        {!isTeacher && (
+          <TabsContent value="payments">
+            <Payments payments={data.recentPayments || []} />
+          </TabsContent>
+        )}
       </Tabs>
     </main>
   );
 }
 
-function Overview({ data }) {
+function Overview({ data, isTeacher }) {
   const cards = [
     {
-      label: "Enrolled Students",
+      label: isTeacher ? "Students in your batches" : "Enrolled Students",
       value: data.counts?.students || 0,
       icon: Users,
       note: "Total registered students",
@@ -194,18 +198,22 @@ function Overview({ data }) {
       icon: Sparkles,
       note: "In progress",
     },
-    {
-      label: "Total Revenue",
-      value: `₹${((data.revenue?.amount || 0) / 100).toLocaleString("en-IN")}`,
-      icon: IndianRupee,
-      note: "Collected fees",
-    },
-    {
-      label: "Paid Transactions",
-      value: data.revenue?.payments || 0,
-      icon: CreditCard,
-      note: "Successful orders",
-    },
+    ...(!isTeacher
+      ? [
+          {
+            label: "Total Revenue",
+            value: `₹${((data.revenue?.amount || 0) / 100).toLocaleString("en-IN")}`,
+            icon: IndianRupee,
+            note: "Collected fees",
+          },
+          {
+            label: "Paid Transactions",
+            value: data.revenue?.payments || 0,
+            icon: CreditCard,
+            note: "Successful orders",
+          },
+        ]
+      : []),
     {
       label: "Average Score",
       value: `${data.averagePercentage || 0}%`,
@@ -222,6 +230,43 @@ function Overview({ data }) {
         ))}
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Exam activity</CardTitle>
+          <CardDescription>Current exam counts</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {[
+            ["Live", data.counts?.liveExams || 0],
+            ["Upcoming", data.counts?.upcomingExams || 0],
+            ["Completed", data.counts?.completedExams || 0],
+          ].map(([label, count]) => (
+            <div key={label} className="space-y-1.5">
+              <div className="flex justify-between text-sm font-semibold">
+                <span>{label}</span>
+                <span>{count}</span>
+              </div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-blue-600"
+                  style={{
+                    width:
+                      (count /
+                        Math.max(
+                          1,
+                          data.counts?.liveExams || 0,
+                          data.counts?.upcomingExams || 0,
+                          data.counts?.completedExams || 0,
+                        )) *
+                        100 +
+                      "%",
+                  }}
+                />
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
@@ -252,36 +297,38 @@ function Overview({ data }) {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Payments</CardTitle>
-            <CardDescription>Real-time incoming student registrations</CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y divide-slate-100 dark:divide-slate-800">
-            {!data.recentPayments || data.recentPayments.length === 0 ? (
-              <p className="py-4 text-center text-xs text-slate-400">No payment records yet.</p>
-            ) : (
-              data.recentPayments.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between py-3.5 first:pt-0 last:pb-0"
-                >
-                  <div>
-                    <span className="text-sm font-bold text-slate-900 dark:text-white">
-                      {p.user?.name || "Student"}
-                    </span>
-                    <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {p.exam?.title || "Exam Enrollment"}
+        {!isTeacher && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Payments</CardTitle>
+              <CardDescription>Real-time incoming student registrations</CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y divide-slate-100 dark:divide-slate-800">
+              {!data.recentPayments || data.recentPayments.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-400">No payment records yet.</p>
+              ) : (
+                data.recentPayments.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between py-3.5 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <span className="text-sm font-bold text-slate-900 dark:text-white">
+                        {p.user?.name || "Student"}
+                      </span>
+                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {p.exam?.title || "Exam Enrollment"}
+                      </div>
                     </div>
+                    <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                      ₹{((p.amount || 0) / 100).toLocaleString("en-IN")}
+                    </span>
                   </div>
-                  <span className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                    ₹{((p.amount || 0) / 100).toLocaleString("en-IN")}
-                  </span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );

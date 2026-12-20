@@ -2,15 +2,7 @@ import React, { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../services/api";
 import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import {
-  Briefcase,
-  Camera,
-  Pencil,
-  LogIn,
-  LogOut,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react-native";
+import { Briefcase, Camera, Pencil, LogIn, LogOut, Settings } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 import { RADIUS } from "../theme/tokens";
@@ -73,9 +65,11 @@ export function ProfileScreen() {
     }
   }
 
-  const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isStaff =
-    user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "TEACHER";
+    user?.role === "SUPER_ADMIN" ||
+    user?.role === "ADMIN" ||
+    user?.role === "TEACHER" ||
+    user?.role === "COACHING_ADMIN";
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
@@ -248,16 +242,6 @@ export function ProfileScreen() {
               </Modal>
             </>
           ) : null}
-
-          {isSuperAdmin ? (
-            <ClayButton
-              title={isMarathi ? "अ‍ॅडमिन कन्सोल उघडा" : "Open Admin Console"}
-              icon={<ShieldCheck size={18} color="#FFFFFF" />}
-              color={palette.secondary}
-              onPress={() => setActiveTab("admin")}
-              style={{ marginTop: 14 }}
-            />
-          ) : null}
         </ClayCard>
       ) : (
         <ClayCard>
@@ -281,33 +265,42 @@ export function ProfileScreen() {
         </ClayCard>
       )}
 
-      {/* Quick Shortcut to Govt Jobs & Guides */}
-      <ClayCard onPress={() => setActiveTab("jobs")}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View
-            style={{
-              width: 42,
-              height: 42,
-              borderRadius: 12,
-              backgroundColor: palette.secondaryContainer,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Briefcase size={20} color={palette.secondary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, fontWeight: "700", color: palette.foreground }}>
-              {isMarathi ? "सरकारी भरती जाहिराती व लेख" : "Govt Job Alerts & Study Guides"}
-            </Text>
-            <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
-              {isMarathi
-                ? "ताज्या परीक्षा अधिसूचना व अभ्यास साहित्य पहा"
-                : "Browse latest recruitment notices and exam prep guides"}
-            </Text>
-          </View>
+      <ClayCard onPress={() => setActiveTab("settings")}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 }}>
+          <Settings size={21} color={palette.primary} />
+          <Text style={{ color: palette.foreground, fontWeight: "800" }}>
+            {isMarathi ? "सेटिंग्ज" : "Settings"}
+          </Text>
         </View>
       </ClayCard>
+      {!isStaff && (
+        <ClayCard onPress={() => setActiveTab("jobs")}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 12,
+                backgroundColor: palette.secondaryContainer,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Briefcase size={20} color={palette.secondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "700", color: palette.foreground }}>
+                {isMarathi ? "सरकारी भरती जाहिराती व लेख" : "Govt Job Alerts & Study Guides"}
+              </Text>
+              <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
+                {isMarathi
+                  ? "ताज्या परीक्षा अधिसूचना व अभ्यास साहित्य पहा"
+                  : "Browse latest recruitment notices and exam prep guides"}
+              </Text>
+            </View>
+          </View>
+        </ClayCard>
+      )}
 
       {user ? (
         <ClayButton

@@ -41,9 +41,40 @@ export default function AdminAnalytics() {
           ))}
         </div>
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="font-black">Exam activity</h2>
+          <div className="mt-4 space-y-4">
+            {[
+              ["Exams", d.exams || 0],
+              ["Results", d.completedResults || 0],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <div className="mb-1 flex justify-between text-sm font-semibold">
+                  <span>{label}</span>
+                  <span>{value.toLocaleString()}</span>
+                </div>
+                <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{
+                      width:
+                        (value / Math.max(1, d.exams || 0, d.completedResults || 0)) * 100 + "%",
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-black text-slate-900 dark:text-white">Platform Pass Rate</h2>
           <div className="mt-3 text-4xl font-black text-emerald-600 dark:text-emerald-400">
             {(d.passPercentage || 0).toFixed(1)}%
+          </div>
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              className="h-full rounded-full bg-emerald-600"
+              style={{ width: Math.min(100, Math.max(0, d.passPercentage || 0)) + "%" }}
+            />
           </div>
         </div>
       </div>

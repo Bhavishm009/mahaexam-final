@@ -6,6 +6,9 @@ import { evaluateAttempt, rankResult } from "@/lib/evaluation-service";
 import { logError } from "@/lib/logger";
 
 export async function POST(request) {
+  const started = performance.now();
+  const timings = {};
+  let phase = started;
   let s = null;
   try {
     s = await getSessionFromRequest(request);
@@ -21,29 +24,34 @@ export async function POST(request) {
     }
 
     // Save all submitted answers into ExamAttemptAnswer and AttemptAnswer
-    const answerEntries = Object.entries(answers);
-    for (const [questionId, optionId] of answerEntries) {
-      if (optionId) {
-        await prisma.examAttemptAnswer.upsert({
-          where: {
-            attemptId_questionId: {
+    const answerEntries = Object.entries(answers).filter(([, optionId]) => optionId);
+    const batchSize = 4;
+    for (let offset = 0; offset < answerEntries.length; offset += batchSize) {
+      await Promise.all(
+        answerEntries.slice(offset, offset + batchSize).map(([questionId, optionId]) =>
+          prisma.examAttemptAnswer.upsert({
+            where: {
+              attemptId_questionId: {
+                attemptId,
+                questionId,
+              },
+            },
+            update: {
+              optionId: String(optionId),
+              answeredAt: new Date(),
+            },
+            create: {
               attemptId,
               questionId,
+              optionId: String(optionId),
+              answeredAt: new Date(),
             },
-          },
-          update: {
-            optionId: String(optionId),
-            answeredAt: new Date(),
-          },
-          create: {
-            attemptId,
-            questionId,
-            optionId: String(optionId),
-            answeredAt: new Date(),
-          },
-        });
-      }
+          }),
+        ),
+      );
     }
+    timings.answers = performance.now() - phase;
+    phase = performance.now();
 
     // Submit attempt
     const attempt = await submitSecureAttempt({
@@ -51,6 +59,8 @@ export async function POST(request) {
       userId: s.sub,
       reason: autoSubmitted ? "AUTO_SUBMITTED" : "MANUAL_SUBMITTED",
     });
+    timings.submit = performance.now() - phase;
+    phase = performance.now();
 
     // Record violations if any
     if (violations > 0) {
@@ -69,18 +79,31 @@ export async function POST(request) {
 
     // Evaluate result and rank
     const result = await evaluateAttempt(attempt.id);
+    timings.evaluate = performance.now() - phase;
+    phase = performance.now();
     let ranked = result;
     try {
       ranked = await rankResult(result.id);
     } catch {}
+    timings.rank = performance.now() - phase;
+    timings.total = performance.now() - started;
 
-    return NextResponse.json({
-      success: true,
-      attemptId: attempt.id,
-      status: attempt.status,
-      submittedAt: attempt.submittedAt,
-      resultId: ranked.id,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        attemptId: attempt.id,
+        status: attempt.status,
+        submittedAt: attempt.submittedAt,
+        resultId: ranked.id,
+      },
+      {
+        headers: {
+          "Server-Timing": Object.entries(timings)
+            .map(([name, ms]) => name + ";dur=" + ms.toFixed(1))
+            .join(", "),
+        },
+      },
+    );
   } catch (error) {
     console.error("Error submitting exam attempt:", error);
     await logError({

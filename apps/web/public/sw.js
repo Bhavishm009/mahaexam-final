@@ -1,6 +1,6 @@
 // MahaExam Progressive Web App & Web Push Service Worker
 
-const CACHE_NAME = "mahaexam-v2";
+const CACHE_NAME = "mahaexam-v3";
 const STATIC_ASSETS = [
   "/",
   "/offline",
@@ -65,7 +65,7 @@ self.addEventListener("push", (event) => {
       timestamp: Date.now(),
     },
     actions: [
-      { action: "open", title: "Open Exam (परीक्षा पहा)" },
+      { action: "open", title: "Open notification" },
       { action: "close", title: "Dismiss" },
     ],
   };

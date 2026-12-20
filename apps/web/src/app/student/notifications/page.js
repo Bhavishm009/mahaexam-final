@@ -5,6 +5,27 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, ExternalLink } from "lucide-react";
 
+function notificationUrl(item) {
+  const paths = {
+    exams: "/student/exams",
+    exam: "/student/exams",
+    results: "/student/results",
+    result: "/student/results",
+    jobs: "/jobs",
+    blogs: "/blogs",
+    updates: "/download",
+    app_update: "/download",
+    download: "/download",
+    profile: "/student/profile",
+    notifications: "/student/notifications",
+  };
+  const explicit = item.link || item.data?.url || item.url;
+  if (typeof explicit === "string" && explicit.startsWith("/") && !explicit.startsWith("//"))
+    return explicit;
+  if (item.examId) return "/student/exams/" + encodeURIComponent(item.examId);
+  return paths[item.data?.route] || paths[item.data?.tab] || null;
+}
+
 export default function Notifications() {
   const router = useRouter();
   const [items, setItems] = useState([]);
@@ -34,7 +55,7 @@ export default function Notifications() {
       }).catch(() => {});
     }
 
-    const targetUrl = x.link || x.data?.url || x.url;
+    const targetUrl = notificationUrl(x);
     if (targetUrl) {
       router.push(targetUrl);
     } else {
@@ -78,7 +99,7 @@ export default function Notifications() {
           ) : (
             <>
               {items.map((x) => {
-                const targetUrl = x.link || x.data?.url || x.url;
+                const targetUrl = notificationUrl(x);
                 return (
                   <button
                     type="button"

@@ -1,3 +1,5 @@
+import { registerAndroidPushDevice } from "../services/android-push";
+import { notificationDestination } from "../services/notification-destination";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Alert, AppState, useColorScheme } from "react-native";
 import * as Notifications from "expo-notifications";
@@ -42,7 +44,11 @@ export type MainTab =
   | "profile"
   | "admin"
   | "updates"
-  | "portal";
+  | "portal"
+  | "settings"
+  | "academy"
+  | "insights"
+  | "payments";
 
 export interface ActiveAttemptState {
   attemptId: string;
@@ -255,23 +261,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshJobsAndBlogs = useCallback(async () => {
-    try {
-      const [j, b] = await Promise.all([api.fetchJobs(), api.fetchBlogs()]);
-      setJobs(j.jobs || []);
-      setBlogs(b.blogs || []);
-    } catch {}
+    await Promise.all([
+      api
+        .fetchJobs()
+        .then((j) => setJobs(j.jobs || []))
+        .catch(() => {}),
+      api
+        .fetchBlogs()
+        .then((b) => setBlogs(b.blogs || []))
+        .catch(() => {}),
+    ]);
   }, []);
 
   const refreshResults = useCallback(async () => {
     if (!token) return;
     setResultsLoading(true);
     try {
-      const [resList, an] = await Promise.all([
-        api.fetchResults(token),
-        api.fetchAnalytics(token).catch(() => null),
-      ]);
+      void api
+        .fetchAnalytics(token)
+        .then(setAnalytics)
+        .catch(() => {});
+      const resList = await api.fetchResults(token);
       setResults(resList.results || []);
-      if (an) setAnalytics(an);
     } catch {}
     setResultsLoading(false);
   }, [token]);
@@ -291,7 +302,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           title: fresh[0].title,
           body: fresh[0].message,
           channelId: fresh[0].type === "RESULT" ? CHANNELS.RESULTS : CHANNELS.EXAMS,
-          tab: "notifications",
+          tab:
+            notificationDestination(fresh[0].data) || (fresh[0].examId ? "exams" : "notifications"),
         });
         await storage.addSeenNotificationIds(fresh.map((n) => n.id));
       }
@@ -347,6 +359,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (async () => {
       await setupNotificationChannels();
       void registerReleaseChecks();
+      void registerAndroidPushDevice().catch(() => {});
       const [lang, theme, rm, session, permGranted] = await Promise.all([
         storage.getLanguage(),
         storage.getThemeMode(),
@@ -391,10 +404,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const targetTab = response.notification.request.content.data?.tab as MainTab | undefined;
+    const handleResponse = (response: Notifications.NotificationResponse) => {
+      const targetTab = notificationDestination(response.notification.request.content.data);
       if (targetTab) setActiveTab(targetTab);
-    });
+      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    void Notifications.getLastNotificationResponseAsync()
+      .then(async (response) => {
+        if (!mounted || !response) return;
+        handleResponse(response);
+        await Notifications.clearLastNotificationResponseAsync();
+      })
+      .catch(() => {});
 
     return () => {
       mounted = false;
@@ -406,7 +428,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") void checkForUpdates(true);
     });
-    return () => subscription.remove();
+    const timer = setInterval(
+      () => {
+        if (AppState.currentState === "active") void checkForUpdates(true);
+      },
+      15 * 60 * 1000,
+    );
+    return () => {
+      subscription.remove();
+      clearInterval(timer);
+    };
   }, [checkForUpdates]);
 
   // Auto-sync user data & poll notifications when logged in
@@ -434,14 +465,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           autoSubmitted,
         });
         setActiveAttempt(null);
-        await refreshResults();
-        await showLocalNotification({
+        setActiveTab("results");
+        void refreshResults();
+        void showLocalNotification({
           title: "Exam Evaluated & Submitted",
           body: `${current.title} scorecard & explanations are now ready.`,
           channelId: CHANNELS.RESULTS,
           tab: "results",
-        });
-        setActiveTab("results");
+        }).catch(() => {});
         if (res.resultId || res.attemptId) {
           setResultDetailLoading(true);
           try {
@@ -703,6 +734,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const requestOsNotificationPermission = async () => {
     const ok = await requestNotificationPermission();
     setNotifPermissionGranted(ok);
+    if (ok) void registerAndroidPushDevice().catch(() => {});
     return ok;
   };
 

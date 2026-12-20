@@ -2,29 +2,41 @@ import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Easing,
-  Modal,
   Pressable,
   ScrollView,
-  Switch,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
+  BarChart3,
   Bell,
   BookOpen,
   Briefcase,
-  Check,
-  Download,
-  Menu,
+  Building2,
+  ClipboardList,
+  CreditCard,
   LayoutDashboard,
-  ShieldCheck,
-  X,
+  Settings,
+  User,
 } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
+import { BrandMark } from "./AppHeader";
+import { toolIcons, toolLabels, toolsForRole, type ToolKey } from "../services/workspace-tools";
 
-export type DrawerDestination = "jobs" | "blogs" | "notifications" | "updates" | "admin" | "portal";
+export type DrawerDestination =
+  | "workspace"
+  | "jobs"
+  | "blogs"
+  | "notifications"
+  | "settings"
+  | "academy"
+  | "profile"
+  | "portal"
+  | "exams"
+  | "results"
+  | "insights"
+  | "payments";
 
 export function AppDrawer({
   visible,
@@ -33,264 +45,192 @@ export function AppDrawer({
 }: {
   visible: boolean;
   onClose: () => void;
-  onNavigate: (destination: DrawerDestination) => void;
+  onNavigate: (destination: DrawerDestination, tool?: ToolKey) => void;
 }) {
-  const {
-    palette,
-    isMarathi,
-    language,
-    setLanguage,
-    themeMode,
-    setThemeMode,
-    reducedMotion,
-    setReducedMotion,
-    unreadCount,
-    user,
-  } = useApp();
+  const { palette, isMarathi, user, reducedMotion, unreadCount } = useApp();
   const { width } = useWindowDimensions();
-  const panelWidth = Math.min(272, Math.round(width * 0.72));
+  const panelWidth = Math.min(260, Math.max(180, Math.round(width * 0.54)), width * 0.8);
   const progress = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = React.useState(visible);
   useEffect(() => {
+    if (visible) setMounted(true);
     const animation = Animated.timing(progress, {
       toValue: visible ? 1 : 0,
-      duration: reducedMotion ? 0 : 210,
+      duration: reducedMotion ? 0 : 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
-    animation.start();
+    animation.start(({ finished }) => {
+      if (finished && !visible) setMounted(false);
+    });
     return () => animation.stop();
   }, [visible, reducedMotion, progress]);
-  function dismiss() {
-    Animated.timing(progress, {
-      toValue: 0,
-      duration: reducedMotion ? 0 : 160,
-      easing: Easing.in(Easing.cubic),
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (finished) onClose();
-    });
-  }
+  const staffTools = toolsForRole(user?.role);
   const links = [
-    { key: "blogs" as const, label: isMarathi ? "अभ्यास लेख" : "Blogs", icon: BookOpen },
-    { key: "jobs" as const, label: isMarathi ? "भरती जाहिराती" : "Job alerts", icon: Briefcase },
-    { key: "notifications" as const, label: isMarathi ? "सूचना" : "Notifications", icon: Bell },
-    { key: "updates" as const, label: isMarathi ? "अ‍ॅप अपडेट्स" : "App updates", icon: Download },
-    ...(user
+    ...(!staffTools.length
       ? [
           {
-            key: "portal" as const,
-            label: isMarathi ? "पोर्टल पर्याय" : "Portal tools",
-            icon: LayoutDashboard,
+            key: "blogs" as const,
+            label: isMarathi ? "अभ्यास लेख" : "Study guides",
+            icon: BookOpen,
           },
+          {
+            key: "jobs" as const,
+            label: isMarathi ? "भरती जाहिराती" : "Job alerts",
+            icon: Briefcase,
+          },
+          ...(user?.role === "STUDENT"
+            ? [
+                {
+                  key: "academy" as const,
+                  label: isMarathi ? "माझी अकॅडेमी" : "My academy",
+                  icon: Building2,
+                },
+                { key: "exams" as const, label: isMarathi ? "परीक्षा" : "Exams", icon: BookOpen },
+                {
+                  key: "results" as const,
+                  label: isMarathi ? "निकाल" : "Results",
+                  icon: ClipboardList,
+                },
+                {
+                  key: "insights" as const,
+                  label: isMarathi ? "प्रगती व रँक" : "Progress & ranks",
+                  icon: BarChart3,
+                },
+                {
+                  key: "payments" as const,
+                  label: isMarathi ? "माझे पेमेंट्स" : "My payments",
+                  icon: CreditCard,
+                },
+              ]
+            : []),
         ]
       : []),
-    ...(user?.role === "SUPER_ADMIN"
-      ? [{ key: "admin" as const, label: "Admin console", icon: ShieldCheck }]
-      : []),
+    { key: "notifications" as const, label: isMarathi ? "सूचना" : "Notifications", icon: Bell },
+    { key: "profile" as const, label: isMarathi ? "प्रोफाइल" : "Profile", icon: User },
+    { key: "settings" as const, label: isMarathi ? "सेटिंग्ज" : "Settings", icon: Settings },
   ];
+  const itemStyle = {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    minHeight: 48,
+    gap: 10,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+  };
+  if (!mounted && !visible) return null;
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={dismiss}
-      statusBarTranslucent
+    <View
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 20,
+        elevation: 8,
+      }}
     >
-      <View style={{ flex: 1 }}>
-        <Animated.View
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            backgroundColor: "rgba(0,0,0,0.32)",
-            opacity: progress,
-          }}
-        >
-          <Pressable accessibilityLabel="Close menu" onPress={dismiss} style={{ flex: 1 }} />
-        </Animated.View>
-        <Animated.View
-          style={{
-            width: panelWidth,
-            height: "100%",
-            backgroundColor: palette.isDark ? "rgba(24,32,48,0.86)" : "rgba(255,255,255,0.90)",
-            borderTopRightRadius: 24,
-            borderBottomRightRadius: 24,
-            overflow: "hidden",
-            borderRightWidth: 1,
-            borderColor: palette.border,
-            transform: [
-              {
-                translateX: progress.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [-panelWidth, 0],
-                }),
-              },
-            ],
-          }}
-        >
-          <SafeAreaView edges={["top", "bottom", "left"]} style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={{ padding: 14, gap: 6 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginBottom: 12,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                  <Menu size={20} color={palette.primary} />
-                  <Text style={{ fontSize: 21, fontWeight: "800", color: palette.foreground }}>
-                    {isMarathi ? "मेनू" : "Menu"}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={dismiss}
-                  accessibilityLabel="Close menu"
-                  style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-                >
-                  <X size={21} color={palette.foreground} />
-                </Pressable>
-              </View>
-              {links.map(({ key, label, icon: Icon }) => (
-                <Pressable
-                  key={key}
-                  onPress={() => onNavigate(key)}
-                  style={({ pressed }) => ({
-                    minHeight: 48,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    backgroundColor: pressed ? palette.primaryContainer : "transparent",
-                  })}
-                >
-                  <Icon size={20} color={palette.primary} />
-                  <Text
-                    style={{ flex: 1, fontSize: 15, fontWeight: "700", color: palette.foreground }}
+      <Animated.View
+        style={{
+          position: "absolute",
+          top: 0,
+          right: 0,
+          bottom: 0,
+          left: 0,
+          backgroundColor: "#000",
+          opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
+        }}
+      />
+      <Pressable
+        accessibilityLabel="Close menu"
+        onPress={onClose}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+      />
+      <Animated.View
+        style={{
+          width: panelWidth,
+          flex: 1,
+          backgroundColor: palette.isDark ? "#182438" : "#FFFFFF",
+          transform: [
+            {
+              translateX: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [-panelWidth, 0],
+              }),
+            },
+          ],
+          borderTopRightRadius: 18,
+          overflow: "hidden",
+        }}
+      >
+        <View style={{ flex: 1 }} accessibilityViewIsModal>
+          <View
+            style={{
+              height: 56,
+              paddingHorizontal: 16,
+              justifyContent: "center",
+              marginBottom: 12,
+            }}
+          >
+            <BrandMark />
+          </View>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 12, gap: 2 }}
+          >
+            {!!staffTools.length && (
+              <Pressable onPress={() => onNavigate("workspace")} style={itemStyle}>
+                <LayoutDashboard size={20} color={palette.primary} />
+                <Text style={{ flex: 1, color: palette.foreground, fontWeight: "800" }}>
+                  {isMarathi ? "कार्यपटल" : "Workspace"}
+                </Text>
+              </Pressable>
+            )}
+            {!!staffTools.length && (
+              <>
+                {staffTools.map((tool) => (
+                  <Pressable
+                    key={tool}
+                    onPress={() => onNavigate("portal", tool)}
+                    style={itemStyle}
                   >
+                    {React.createElement(toolIcons[tool], { size: 20, color: palette.primary })}
+                    <Text style={{ flex: 1, color: palette.foreground, fontWeight: "700" }}>
+                      {toolLabels[tool][isMarathi ? 1 : 0]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </>
+            )}
+            {links
+              .filter(({ key }) => key !== "profile" && key !== "settings")
+              .map(({ key, label, icon: Icon }) => (
+                <Pressable key={key} onPress={() => onNavigate(key)} style={itemStyle}>
+                  <Icon size={20} color={palette.primary} />
+                  <Text style={{ flex: 1, color: palette.foreground, fontWeight: "700" }}>
                     {label}
                   </Text>
-                  {key === "notifications" && unreadCount > 0 ? (
+                  {key === "notifications" && unreadCount > 0 && (
                     <Text style={{ color: palette.primary, fontWeight: "800" }}>{unreadCount}</Text>
-                  ) : null}
+                  )}
                 </Pressable>
               ))}
-              <View style={{ height: 1, backgroundColor: palette.border, marginVertical: 12 }} />
-              <Text style={{ fontSize: 13, fontWeight: "800", color: palette.mutedForeground }}>
-                {isMarathi ? "भाषा" : "Language"}
-              </Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {[
-                  { value: "mr" as const, label: "मराठी" },
-                  { value: "en" as const, label: "English" },
-                ].map((option) => {
-                  const selected = language === option.value;
-                  return (
-                    <Pressable
-                      key={option.value}
-                      onPress={() => setLanguage(option.value)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      style={{
-                        flex: 1,
-                        minHeight: 44,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: selected ? palette.primary : palette.border,
-                        backgroundColor: selected ? palette.primaryContainer : "transparent",
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 5,
-                      }}
-                    >
-                      {selected ? <Check size={15} color={palette.primary} /> : null}
-                      <Text
-                        style={{
-                          fontWeight: "700",
-                          color: selected ? palette.primary : palette.foreground,
-                        }}
-                      >
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: "800",
-                  color: palette.mutedForeground,
-                  marginTop: 12,
-                }}
-              >
-                {isMarathi ? "थीम" : "Theme"}
-              </Text>
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                {(["LIGHT", "DARK", "SYSTEM"] as const).map((mode) => {
-                  const selected = themeMode === mode;
-                  return (
-                    <Pressable
-                      key={mode}
-                      onPress={() => setThemeMode(mode)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      style={{
-                        flex: 1,
-                        minHeight: 44,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: selected ? palette.primary : palette.border,
-                        backgroundColor: selected ? palette.primaryContainer : "transparent",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontWeight: "700",
-                          fontSize: 13,
-                          color: selected ? palette.primary : palette.foreground,
-                        }}
-                      >
-                        {mode === "LIGHT"
-                          ? isMarathi
-                            ? "उजळ"
-                            : "Light"
-                          : mode === "DARK"
-                            ? isMarathi
-                              ? "गडद"
-                              : "Dark"
-                            : isMarathi
-                              ? "स्वयंचलित"
-                              : "Auto"}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginTop: 8,
-                }}
-              >
-                <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                  {isMarathi ? "कमी अ‍ॅनिमेशन" : "Reduced motion"}
-                </Text>
-                <Switch value={reducedMotion} onValueChange={setReducedMotion} />
-              </View>
-            </ScrollView>
-          </SafeAreaView>
-        </Animated.View>
-      </View>
-    </Modal>
+          </ScrollView>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 12, paddingTop: 6 }}>
+            {links
+              .filter(({ key }) => key === "profile" || key === "settings")
+              .map(({ key, label, icon: Icon }) => (
+                <Pressable key={key} onPress={() => onNavigate(key)} style={itemStyle}>
+                  <Icon size={20} color={palette.mutedForeground} />
+                  <Text style={{ flex: 1, color: palette.foreground, fontWeight: "600" }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+          </View>
+        </View>
+      </Animated.View>
+    </View>
   );
 }
