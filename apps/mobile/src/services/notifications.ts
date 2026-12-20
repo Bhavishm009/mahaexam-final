@@ -25,7 +25,7 @@ export async function setupNotificationChannels() {
       name: "Live Exams & Job Alerts",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
-      lightColor: "#4F46E5",
+      lightColor: "#1E3A8A",
     }),
     Notifications.setNotificationChannelAsync(CHANNELS.RESULTS, {
       name: "Results & Scorecards",
@@ -69,9 +69,8 @@ export async function showLocalNotification(params: {
       body: params.body,
       sound: true,
       data: { tab: params.tab || "notifications" },
-      ...(Platform.OS === "android" ? { channelId: params.channelId || CHANNELS.EXAMS } : {}),
     },
-    trigger: null,
+    trigger: Platform.OS === "android" ? { channelId: params.channelId || CHANNELS.EXAMS } : null,
   });
   return true;
 }

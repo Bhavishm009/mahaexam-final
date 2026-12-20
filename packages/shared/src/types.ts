@@ -223,6 +223,8 @@ export interface JobAlertDto {
   lastDate: string;
   status: string;
   officialUrl?: string | null;
+  notificationPdf?: string | null;
+  selectionProcess?: string | null;
   description: string;
   descriptionMr?: string | null;
   salaryRange?: string | null;

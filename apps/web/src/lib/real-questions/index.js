@@ -63,18 +63,20 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "police-constable-2026-mock-01",
     title: "Maharashtra Police Constable Full Practice Test 01 (पोलीस शिपाई भरती २०२६ - संच ०१)",
     examType: "POLICE_BHARTI",
-    durationMinutes: 40,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
     description:
-      "महाराष्ट्र पोलीस शिपाई भरतीसाठी मराठी व्याकरण, सामान्य ज्ञान, अंकगणित व बुद्धिमत्तेचे अस्सल २५ प्रश्न.",
+      "महाराष्ट्र पोलीस शिपाई भरतीसाठी मराठी व्याकरण, सामान्य ज्ञान, अंकगणित व बुद्धिमत्तेचे अस्सल १०० प्रश्न.",
     preferredSubjects: ["marathi", "general-knowledge", "mathematics", "reasoning", "history"],
   },
   {
     slug: "police-constable-2026-mock-02",
     title: "Maharashtra Police Bharti Grand Practice Test 02 (पोलीस भरती महासराव - संच ०२)",
     examType: "POLICE_BHARTI",
-    durationMinutes: 40,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
     description: "महाराष्ट्राचा इतिहास, भूगोल, राज्यघटना व अंकगणित आधारित पोलीस भरती सराव चाचणी.",
@@ -84,7 +86,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "police-driver-srpf-special-03",
     title: "Maharashtra Police Driver & SRPF Special Test 03 (पोलीस चालक व SRPF विशेष चाचणी)",
     examType: "POLICE_BHARTI",
-    durationMinutes: 40,
+    questionCount: 50,
+    durationMinutes: 50,
     negativeMarks: 0,
     passingScore: 40,
     description:
@@ -96,7 +99,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "Police Bharti Maharashtra Law, GK & Reasoning Set 04 (कायदा, प्रशासन व बुद्धिमत्ता चाचणी)",
     examType: "POLICE_BHARTI",
-    durationMinutes: 40,
+    questionCount: 50,
+    durationMinutes: 50,
     negativeMarks: 0,
     passingScore: 40,
     description:
@@ -110,7 +114,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "MPSC Rajyaseva Prelims GS Paper 1 - History & Geography (राज्यसेवा पूर्व सामान्य अध्ययन ०१)",
     examType: "MPSC_RAJYASEVA",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description:
@@ -122,7 +127,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "MPSC Rajyaseva Prelims GS Paper 2 - Polity, Economy & Science (राज्यशास्त्र, अर्थशास्त्र व विज्ञान)",
     examType: "MPSC_RAJYASEVA",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description:
@@ -133,7 +139,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "mpsc-combine-group-b-psi-sti-aso",
     title: "MPSC Combine Group B (PSI / STI / ASO) Prelims Mock Test (संयुक्त पूर्व गट ब चाचणी)",
     examType: "MPSC_COMBINE",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description:
@@ -145,7 +152,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "MPSC Combine Group C (Clerk-Typist / Tax Assistant) Prelims Test (संयुक्त पूर्व गट क परीक्षा)",
     examType: "MPSC_COMBINE",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description: "लिपिक-टंकलेखक, कर सहाय्यक व दुय्यम निरीक्षक गट क पूर्व सराव परीक्षा.",
@@ -157,7 +165,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "talathi-tcs-pattern-mock-01",
     title: "Maharashtra Talathi Bharti TCS Pattern CBT Test 01 (तलाठी भरती TCS पॅटर्न संच ०१)",
     examType: "TALATHI",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 45,
     description:
@@ -169,7 +178,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "Talathi Bharti Marathi Vyakaran & English Grammar Master Test (मराठी व इंग्रजी विशेष संच ०२)",
     examType: "TALATHI",
-    durationMinutes: 40,
+    questionCount: 50,
+    durationMinutes: 45,
     negativeMarks: 0,
     passingScore: 45,
     description: "तलाठी परीक्षेत ५० गुण मिळवून देणारे मराठी व इंग्रजी व्याकरणाचे अस्सल प्रश्न.",
@@ -179,7 +189,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "talathi-revenue-gk-aptitude-03",
     title: "Talathi Revenue Records, Computer & Aptitude Test 03 (महसूल दप्तर ७/१२ व संगणक विशेष)",
     examType: "TALATHI",
-    durationMinutes: 45,
+    questionCount: 50,
+    durationMinutes: 50,
     negativeMarks: 0,
     passingScore: 45,
     description: "७/१२ उतारा, फेरफार, ई-पीक पाहणी, संगणक ज्ञान आणि अंकगणित यावरील परिपूर्ण चाचणी.",
@@ -191,7 +202,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "zp-gramsevak-panchayat-raj-01",
     title: "Zilla Parishad Gramsevak Bharti - Panchayat Raj & Rural Test 01 (ग्रामसेवक भरती विशेष)",
     examType: "ZILLA_PARISHAD",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
     description:
@@ -266,7 +278,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "Maharashtra Saralseva Group C & D Complete Mock Test 01 (सरळसेवा गट क व ड संपूर्ण चाचणी)",
     examType: "SARALSEVA",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
     description: "महाराष्ट्र शासन सर्व विभाग सरळसेवा व गट ड भरतीसाठी सर्वसमावेशक सराव परीक्षा.",
@@ -301,7 +314,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     title:
       "MPSC Combine Group B & C Prelims Solved PYQ Paper (संयुक्त पूर्व परीक्षा मूळ प्रश्न संच)",
     examType: "PREVIOUS_YEAR",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description:
@@ -312,7 +326,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "pyq-mpsc-rajyaseva-2023-official",
     title: "MPSC Rajyaseva GS Prelims Solved PYQ Paper (राज्यसेवा पूर्व मूळ प्रश्न संच)",
     examType: "PREVIOUS_YEAR",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0.25,
     passingScore: 45,
     description:
@@ -323,7 +338,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "pyq-police-constable-2023-official",
     title: "Maharashtra Police Bharti Solved PYQ Paper (महाराष्ट्र पोलीस भरती मूळ प्रश्न संच)",
     examType: "PREVIOUS_YEAR",
-    durationMinutes: 40,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 40,
     description:
@@ -334,7 +350,8 @@ export const REAL_EXAM_BLUEPRINTS = [
     slug: "pyq-talathi-tcs-2023-official",
     title: "Maharashtra Talathi Bharti TCS Official Solved PYQ (तलाठी भरती TCS मूळ प्रश्न संच)",
     examType: "PREVIOUS_YEAR",
-    durationMinutes: 45,
+    questionCount: 100,
+    durationMinutes: 90,
     negativeMarks: 0,
     passingScore: 45,
     description:

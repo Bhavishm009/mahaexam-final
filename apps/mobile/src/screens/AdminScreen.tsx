@@ -12,6 +12,7 @@ import {
 import { BellRing, RefreshCw, ShieldAlert, UploadCloud, Users } from "lucide-react-native";
 import { PERMISSIONS } from "@mahaexam/shared";
 import { useApp } from "../context/AppContext";
+import { ContentPublisher } from "../components/ContentPublisher";
 import { ClayButton, ClayCard, PermissionGate } from "../components/ClayUI";
 
 export function AdminScreen() {
@@ -36,7 +37,7 @@ export function AdminScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
       refreshControl={<RefreshControl refreshing={adminLoading} onRefresh={refreshAdminConsole} />}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
@@ -88,6 +89,8 @@ export function AdminScreen() {
             ))}
           </View>
         ) : null}
+
+        <ContentPublisher />
 
         {/* Broadcast Notification Card */}
         <ClayCard>

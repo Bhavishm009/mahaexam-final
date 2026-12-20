@@ -54,6 +54,37 @@ async function request<T>(
 export const api = {
   baseUrl: BASE,
 
+  updateStudentProfile(
+    token: string,
+    fields: { name?: string; phone?: string; profilePhoto?: string },
+  ) {
+    return request<{ success: boolean; error?: string }>("/api/student/profile", {
+      method: "PATCH",
+      token,
+      body: fields,
+    });
+  },
+
+  async uploadProfilePhoto(
+    token: string,
+    asset: { uri: string; fileName?: string | null; mimeType?: string | null },
+  ) {
+    const body = new FormData();
+    body.append("file", {
+      uri: asset.uri,
+      name: asset.fileName || "profile.jpg",
+      type: asset.mimeType || "image/jpeg",
+    } as unknown as Blob);
+    const response = await fetch(`${BASE}/api/upload`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    });
+    const data = await response.json();
+    if (!response.ok || !data.url) throw new Error(data.error || "Photo upload failed.");
+    return data.url as string;
+  },
+
   login(identifier: string, password: string) {
     return request<AuthResponse>("/api/auth/login", {
       method: "POST",
@@ -196,6 +227,14 @@ export const api = {
 
   checkAppVersion(currentVersionCode: number) {
     return request<AppVersionManifestDto>(`/api/app/version?versionCode=${currentVersionCode}`);
+  },
+
+  publishEditorialContent(token: string, kind: "jobs" | "blogs", fields: Record<string, unknown>) {
+    return request<{ success?: boolean; error?: string }>(`/api/admin/${kind}`, {
+      method: "POST",
+      token,
+      body: fields,
+    });
   },
 
   fetchAdminStats(token: string) {

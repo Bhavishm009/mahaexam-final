@@ -4,26 +4,29 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ArrowLeft,
   Bell,
-  BellRing,
   BookOpen,
   Briefcase,
   CheckCheck,
   ExternalLink,
-  ShieldCheck,
 } from "lucide-react-native";
-import type { BlogPostDto } from "@mahaexam/shared";
+import type { BlogPostDto, JobAlertDto } from "@mahaexam/shared";
 import { useApp } from "../context/AppContext";
 import { AnimatedLiveBadge, AnimatedStagger, ClayButton, ClayCard } from "../components/ClayUI";
 import { RADIUS } from "../theme/tokens";
 
-export function JobsAndBlogsScreen() {
+export function JobsAndBlogsScreen({
+  initialSegment = "jobs",
+}: {
+  initialSegment?: "jobs" | "blogs";
+}) {
   const { palette, isMarathi, jobs, blogs } = useApp();
-  const [segment, setSegment] = useState<"jobs" | "blogs">("jobs");
+  const [segment, setSegment] = useState<"jobs" | "blogs">(initialSegment);
+  const [openJob, setOpenJob] = useState<JobAlertDto | null>(null);
   const [openBlog, setOpenBlog] = useState<BlogPostDto | null>(null);
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}>
         <Text style={{ fontSize: 22, fontWeight: "900", color: palette.foreground }}>
           {isMarathi ? "भरती जाहिराती व अभ्यास लेख" : "Govt Jobs & Study Guides"}
         </Text>
@@ -38,7 +41,7 @@ export function JobsAndBlogsScreen() {
                 icon: (
                   <Briefcase
                     size={16}
-                    color={segment === "jobs" ? "#fff" : palette.mutedForeground}
+                    color={segment === "jobs" ? palette.primary : palette.mutedForeground}
                   />
                 ),
               },
@@ -48,7 +51,7 @@ export function JobsAndBlogsScreen() {
                 icon: (
                   <BookOpen
                     size={16}
-                    color={segment === "blogs" ? "#fff" : palette.mutedForeground}
+                    color={segment === "blogs" ? palette.primary : palette.mutedForeground}
                   />
                 ),
               },
@@ -57,12 +60,16 @@ export function JobsAndBlogsScreen() {
               return (
                 <Pressable
                   key={s.key}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
                   onPress={() => setSegment(s.key)}
                   style={{
                     flex: 1,
                     minHeight: 44,
                     borderRadius: 14,
-                    backgroundColor: active ? palette.primary : "transparent",
+                    backgroundColor: active ? palette.primaryContainer : "transparent",
+                    borderWidth: 1,
+                    borderColor: active ? palette.primary : "transparent",
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
@@ -74,7 +81,7 @@ export function JobsAndBlogsScreen() {
                     style={{
                       fontWeight: "800",
                       fontSize: 13,
-                      color: active ? "#fff" : palette.mutedForeground,
+                      color: active ? palette.primary : palette.mutedForeground,
                     }}
                   >
                     {s.label}
@@ -88,7 +95,7 @@ export function JobsAndBlogsScreen() {
         {segment === "jobs"
           ? jobs.map((job, idx) => (
               <AnimatedStagger key={job.id} index={idx}>
-                <ClayCard>
+                <ClayCard onPress={() => setOpenJob(job)}>
                   <View
                     style={{
                       flexDirection: "row",
@@ -99,7 +106,10 @@ export function JobsAndBlogsScreen() {
                     <Text style={{ fontSize: 12, fontWeight: "800", color: palette.primary }}>
                       {isMarathi ? job.departmentMr || job.department : job.department}
                     </Text>
-                    <AnimatedLiveBadge label={job.status} color={palette.success} />
+                    <AnimatedLiveBadge
+                      label={job.status}
+                      color={job.status === "ACTIVE" ? palette.success : palette.mutedForeground}
+                    />
                   </View>
                   <Text
                     style={{
@@ -127,14 +137,12 @@ export function JobsAndBlogsScreen() {
                       text={`${isMarathi ? "अंतिम दिनांक:" : "Last Date:"} ${job.lastDate}`}
                     />
                   </View>
-                  {job.officialUrl ? (
-                    <ClayButton
-                      title={isMarathi ? "अधिकृत संकेतस्थळ पहा" : "Open Official Notice"}
-                      icon={<ExternalLink size={16} color="#FFFFFF" />}
-                      onPress={() => Linking.openURL(job.officialUrl!)}
-                      style={{ marginTop: 12 }}
-                    />
-                  ) : null}
+                  <ClayButton
+                    title={isMarathi ? "भरतीचा तपशील पहा" : "View job details"}
+                    icon={<ExternalLink size={16} color="#FFFFFF" />}
+                    onPress={() => setOpenJob(job)}
+                    style={{ marginTop: 12 }}
+                  />
                 </ClayCard>
               </AnimatedStagger>
             ))
@@ -199,6 +207,95 @@ export function JobsAndBlogsScreen() {
       </ScrollView>
 
       <Modal
+        visible={Boolean(openJob)}
+        animationType="slide"
+        onRequestClose={() => setOpenJob(null)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }}>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              padding: 14,
+              gap: 10,
+              backgroundColor: palette.surface,
+              borderBottomWidth: 1,
+              borderColor: palette.border,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isMarathi ? "मागे" : "Back"}
+              onPress={() => setOpenJob(null)}
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <ArrowLeft size={22} color={palette.foreground} />
+            </Pressable>
+            <Text style={{ flex: 1, fontSize: 17, fontWeight: "900", color: palette.foreground }}>
+              {isMarathi ? "भरतीचा तपशील" : "Job details"}
+            </Text>
+          </View>
+          {openJob && (
+            <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>
+              <Text style={{ color: palette.primary, fontWeight: "800" }}>
+                {isMarathi ? openJob.departmentMr || openJob.department : openJob.department}
+              </Text>
+              <Text style={{ fontSize: 22, fontWeight: "900", color: palette.foreground }}>
+                {isMarathi ? openJob.titleMr || openJob.title : openJob.title}
+              </Text>
+              <Text style={{ fontSize: 15, lineHeight: 23, color: palette.foreground }}>
+                {isMarathi ? openJob.descriptionMr || openJob.description : openJob.description}
+              </Text>
+              <ClayCard>
+                {[
+                  [isMarathi ? "अंतिम दिनांक" : "Last date", openJob.lastDate],
+                  [isMarathi ? "पदे" : "Vacancies", openJob.vacancies],
+                  [
+                    isMarathi ? "पात्रता" : "Qualification",
+                    isMarathi
+                      ? openJob.qualificationMr || openJob.qualification
+                      : openJob.qualification,
+                  ],
+                  [isMarathi ? "वेतन" : "Salary", openJob.salaryRange],
+                  [isMarathi ? "वयोमर्यादा" : "Age limit", openJob.ageLimit],
+                  [isMarathi ? "निवड प्रक्रिया" : "Selection process", openJob.selectionProcess],
+                ]
+                  .filter(([, value]) => Boolean(value))
+                  .map(([label, value]) => (
+                    <View key={label} style={{ marginBottom: 10 }}>
+                      <Text
+                        style={{ fontSize: 12, fontWeight: "800", color: palette.mutedForeground }}
+                      >
+                        {label}
+                      </Text>
+                      <Text style={{ fontSize: 15, color: palette.foreground }}>{value}</Text>
+                    </View>
+                  ))}
+              </ClayCard>
+              {openJob.officialUrl && (
+                <ClayButton
+                  title={isMarathi ? "अधिकृत सूचना" : "Official notice"}
+                  icon={<ExternalLink size={16} color="#FFFFFF" />}
+                  onPress={() => {
+                    void Linking.openURL(openJob.officialUrl!).catch(() => {});
+                  }}
+                />
+              )}
+              {openJob.notificationPdf && (
+                <ClayButton
+                  title={isMarathi ? "जाहिरात PDF" : "Notification PDF"}
+                  icon={<ExternalLink size={16} color="#FFFFFF" />}
+                  onPress={() => {
+                    void Linking.openURL(openJob.notificationPdf!).catch(() => {});
+                  }}
+                />
+              )}
+            </ScrollView>
+          )}
+        </SafeAreaView>
+      </Modal>
+
+      <Modal
         visible={Boolean(openBlog)}
         animationType="slide"
         onRequestClose={() => setOpenBlog(null)}
@@ -258,17 +355,14 @@ export function NotificationsScreen() {
     notifications,
     unreadCount,
     notificationsLoading,
-    notifPermissionGranted,
-    requestOsNotificationPermission,
     refreshNotifications,
     markNotificationRead,
     markAllNotificationsRead,
-    sendDeviceTestNotification,
   } = useApp();
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
       refreshControl={
         <RefreshControl refreshing={notificationsLoading} onRefresh={refreshNotifications} />
       }
@@ -302,52 +396,6 @@ export function NotificationsScreen() {
           </Pressable>
         ) : null}
       </View>
-
-      {/* OS Notification Permission & Test Card */}
-      <ClayCard
-        backgroundColor={notifPermissionGranted ? `${palette.success}12` : `${palette.secondary}15`}
-        borderColor={notifPermissionGranted ? `${palette.success}55` : `${palette.secondary}55`}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <ShieldCheck
-            size={24}
-            color={notifPermissionGranted ? palette.success : palette.secondary}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, fontWeight: "800", color: palette.foreground }}>
-              {notifPermissionGranted
-                ? isMarathi
-                  ? "अँड्रॉइड पुश नोटिफिकेशन्स सक्रिय आहेत"
-                  : "Device Push Notifications Active"
-                : isMarathi
-                  ? "नोटिफिकेशन परवानगी आवश्यक आहे"
-                  : "Enable Notification Permission"}
-            </Text>
-            <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
-              {isMarathi
-                ? "परीक्षा रिमाइंडर्स, भरती जाहिराती व ऑटो-अपडेट्स त्वरित मिळवा."
-                : "Receive instant status bar alerts for exams, results & updates."}
-            </Text>
-          </View>
-        </View>
-
-        <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-          {!notifPermissionGranted ? (
-            <ClayButton
-              title={isMarathi ? "परवानगी द्या" : "Allow Notifications"}
-              color={palette.secondary}
-              onPress={requestOsNotificationPermission}
-              style={{ flex: 1 }}
-            />
-          ) : null}
-          <ClayButton
-            title={isMarathi ? "चाचणी सूचना पाठवा" : "Send Test Alert"}
-            icon={<BellRing size={17} color="#FFFFFF" />}
-            onPress={sendDeviceTestNotification}
-            style={{ flex: 1 }}
-          />
-        </View>
-      </ClayCard>
 
       {notifications.length === 0 ? (
         <ClayCard>

@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Animated, { FadeIn, SlideInRight } from "react-native-reanimated";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,7 +24,6 @@ export function AttemptScreen() {
     language,
     setLanguage,
     activeAttempt,
-    reducedMotion,
     selectAnswer,
     toggleMarkForReview,
     jumpToQuestion,
@@ -202,11 +200,7 @@ export function AttemptScreen() {
       {/* Question & Options */}
       {q ? (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 12 }}>
-          <Animated.View
-            key={q.id}
-            entering={reducedMotion ? undefined : SlideInRight.duration(200)}
-            style={{ gap: 12 }}
-          >
+          <View key={q.id} style={{ gap: 12 }}>
             <ClayCard>
               <View
                 style={{
@@ -330,7 +324,7 @@ export function AttemptScreen() {
                 </ClayCard>
               );
             })}
-          </Animated.View>
+          </View>
         </ScrollView>
       ) : null}
 
@@ -386,7 +380,7 @@ export function AttemptScreen() {
                   ? "परीक्षा सबमिट करा"
                   : "Submit Exam"
             }
-            disabled={activeAttempt.isSubmitting}
+            loading={activeAttempt.isSubmitting}
             icon={<Send size={17} color="#FFFFFF" />}
             color={palette.success}
             onPress={confirmSubmit}
@@ -396,7 +390,7 @@ export function AttemptScreen() {
 
         <ClayButton
           title={isMarathi ? "सबमिट" : "Finish"}
-          disabled={activeAttempt.isSubmitting}
+          loading={activeAttempt.isSubmitting}
           color={palette.secondary}
           onPress={confirmSubmit}
           style={{ paddingHorizontal: 14 }}

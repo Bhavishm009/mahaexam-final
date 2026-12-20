@@ -48,4 +48,5 @@ apps/mobile/ios/
 apps/mobile/.expo/
 apps/mobile/dist/
 *.apk
+!apps/web/public/downloads/mahaexam-latest.apk
 *.aab

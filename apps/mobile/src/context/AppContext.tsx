@@ -32,7 +32,8 @@ import {
   getInstalledVersionInfo,
 } from "../services/updater";
 
-export type MainTab = "home" | "exams" | "results" | "jobs" | "notifications" | "profile" | "admin";
+export type MainTab =
+  "home" | "exams" | "results" | "jobs" | "notifications" | "profile" | "admin" | "updates";
 
 export interface ActiveAttemptState {
   attemptId: string;
@@ -51,6 +52,9 @@ export interface ActiveAttemptState {
 interface AppContextValue {
   booting: boolean;
   isLoggedIn: boolean;
+  authModalOpen: boolean;
+  openAuthPrompt: (pendingExamId?: string) => void;
+  closeAuthPrompt: () => void;
   authLoading: boolean;
   authError: string | null;
   pendingMfaTicket: string | null;
@@ -59,6 +63,11 @@ interface AppContextValue {
   verifyMfaCode: (code: string) => Promise<void>;
   user: UserDto | null;
   token: string | null;
+  updateStudentProfile: (fields: {
+    name?: string;
+    phone?: string;
+    profilePhoto?: string;
+  }) => Promise<void>;
   permissions: string[];
   can: (perm: string) => boolean;
 
@@ -86,6 +95,7 @@ interface AppContextValue {
   refreshExams: () => Promise<void>;
 
   attemptStarting: boolean;
+  startingExamId: string | null;
   activeAttempt: ActiveAttemptState | null;
   startExam: (examId: string) => Promise<void>;
   selectAnswer: (questionId: string, optionId: string) => void;
@@ -153,9 +163,12 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
   const [booting, setBooting] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [pendingMfaTicket, setPendingMfaTicket] = useState<string | null>(null);
+  const pendingExamIdRef = useRef<string | null>(null);
+  const lastNotifiedUpdateRef = useRef<number>(0);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserDto | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -172,6 +185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [examSearchQuery, setExamSearchQuery] = useState("");
 
   const [attemptStarting, setAttemptStarting] = useState(false);
+  const [startingExamId, setStartingExamId] = useState<string | null>(null);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAttemptState | null>(null);
 
   const [resultsLoading, setResultsLoading] = useState(false);
@@ -208,8 +222,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const palette = isDark ? DarkPalette : LightPalette;
 
   const can = useCallback(
-    (perm: string) => hasPermission(user?.role, permissions, perm),
-    [user?.role, permissions],
+    (perm: string) => {
+      if (!user) {
+        return (
+          perm === "view:exams" ||
+          perm === "attempt:exams" ||
+          perm === "view:jobs" ||
+          perm === "view:blogs"
+        );
+      }
+      return hasPermission(user.role, permissions, perm);
+    },
+    [user, permissions],
   );
 
   const refreshExams = useCallback(async () => {
@@ -291,6 +315,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await checkOtaUpdateSilently();
         const manifest = await api.checkAppVersion(installedVersion.versionCode);
         setUpdateManifest(manifest);
+        if (
+          manifest.updateAvailable &&
+          lastNotifiedUpdateRef.current !== manifest.latestVersionCode
+        ) {
+          lastNotifiedUpdateRef.current = manifest.latestVersionCode;
+          await requestNotificationPermission().catch(() => false);
+          await showLocalNotification({
+            title:
+              language === "mr"
+                ? `MahaExam नवीन अपडेट (v${manifest.latestVersionName})`
+                : `MahaExam Update Ready (v${manifest.latestVersionName})`,
+            body:
+              language === "mr"
+                ? manifest.releaseNotesMr || manifest.releaseNotes
+                : manifest.releaseNotes,
+            channelId: CHANNELS.UPDATES,
+            tab: "profile",
+          });
+        }
         if (!silent && !manifest.updateAvailable) {
           Alert.alert(
             language === "mr" ? "अ‍ॅप अद्ययावत आहे" : "Up to Date",
@@ -308,7 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [installedVersion.versionCode, installedVersion.versionName, language],
   );
 
-  // Bootstrap stored session, preferences, permissions & OS notifications listener
+  // Bootstrap stored session, preferences & launch guest/logged UI immediately without network blocking
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -330,6 +373,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setToken(session.token);
         setUser(session.user);
         setPermissions(session.permissions);
+      }
+      setBooting(false);
+
+      // Background refresh without blocking app startup
+      refreshExams();
+      refreshJobsAndBlogs();
+      checkForUpdates(true);
+
+      if (session.token && session.user) {
         try {
           const live = await api.fetchPermissions(session.token);
           if (live.authenticated && live.user) {
@@ -346,10 +398,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
         }
       }
-      setBooting(false);
-      refreshExams();
-      refreshJobsAndBlogs();
-      checkForUpdates(true);
     })();
 
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -434,15 +482,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
   }, []);
 
+  const openAuthPrompt = useCallback((pendingExamId?: string) => {
+    if (pendingExamId) {
+      pendingExamIdRef.current = pendingExamId;
+    }
+    setAuthError(null);
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthPrompt = useCallback(() => {
+    pendingExamIdRef.current = null;
+    setPendingMfaTicket(null);
+    setAuthError(null);
+    setAuthModalOpen(false);
+  }, []);
+
+  const launchExamWithToken = useCallback(async (authToken: string, examId: string) => {
+    setAttemptStarting(true);
+    setStartingExamId(examId);
+    try {
+      const resp = await api.startExam(authToken, examId);
+      if (!resp.attempt || !resp.exam) throw new Error(resp.error || "Exam start failed");
+      setActiveAttempt({
+        attemptId: resp.attempt.id,
+        examId: resp.exam.id,
+        title: resp.exam.title,
+        durationMinutes: resp.exam.durationMinutes,
+        remainingSeconds: Math.max(10, resp.exam.durationMinutes) * 60,
+        questions: resp.exam.questions,
+        currentIndex: 0,
+        answers: resp.attempt.answers || {},
+        markedForReview: [],
+        isSyncing: false,
+        isSubmitting: false,
+      });
+    } catch (err: any) {
+      Alert.alert("Cannot Start Exam", err?.message || "Please try again.");
+    } finally {
+      setAttemptStarting(false);
+      setStartingExamId(null);
+    }
+  }, []);
+
   const finishAuthenticatedSession = async (sessionToken: string, sessionUser: UserDto) => {
     const permResp = await api.fetchPermissions(sessionToken).catch(() => null);
     const perms = permResp?.permissions || [];
     await storage.saveSession(sessionToken, sessionUser, perms);
     setPendingMfaTicket(null);
+    setAuthModalOpen(false);
     setToken(sessionToken);
     setUser(sessionUser);
     setPermissions(perms);
-    setActiveTab("home");
+
+    const pendingExam = pendingExamIdRef.current;
+    pendingExamIdRef.current = null;
+    if (pendingExam) {
+      await launchExamWithToken(sessionToken, pendingExam);
+    }
   };
 
   const login = async (identifier: string, password: string) => {
@@ -510,13 +606,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const auth = await api.register(payload);
       if (!auth.token || !auth.user) throw new Error("Registration failed.");
-      const permResp = await api.fetchPermissions(auth.token).catch(() => null);
-      const perms = permResp?.permissions || [];
-      await storage.saveSession(auth.token, auth.user, perms);
-      setToken(auth.token);
-      setUser(auth.user);
-      setPermissions(perms);
-      setActiveTab("home");
+      await finishAuthenticatedSession(auth.token, auth.user);
       await showLocalNotification({
         title: `Welcome, ${auth.user.name}!`,
         body: "All 24 LIVE real-question Maharashtra mock exams are unlocked.",
@@ -543,32 +633,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminStats(null);
     setAdminUsers([]);
     setSelectedResultDetail(null);
+    setActiveTab("home");
   };
 
   const startExam = async (examId: string) => {
-    if (!token) return;
-    setAttemptStarting(true);
-    try {
-      const resp = await api.startExam(token, examId);
-      if (!resp.attempt || !resp.exam) throw new Error(resp.error || "Exam start failed");
-      setActiveAttempt({
-        attemptId: resp.attempt.id,
-        examId: resp.exam.id,
-        title: resp.exam.title,
-        durationMinutes: resp.exam.durationMinutes,
-        remainingSeconds: Math.max(10, resp.exam.durationMinutes) * 60,
-        questions: resp.exam.questions,
-        currentIndex: 0,
-        answers: resp.attempt.answers || {},
-        markedForReview: [],
-        isSyncing: false,
-        isSubmitting: false,
-      });
-    } catch (err: any) {
-      Alert.alert("Cannot Start Exam", err?.message || "Please try again.");
-    } finally {
-      setAttemptStarting(false);
+    if (!token) {
+      openAuthPrompt(examId);
+      return;
     }
+    await launchExamWithToken(token, examId);
   };
 
   const selectAnswer = (questionId: string, optionId: string) => {
@@ -671,6 +744,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         booting,
         isLoggedIn: Boolean(token && user),
+        authModalOpen,
+        openAuthPrompt,
+        closeAuthPrompt,
         authLoading,
         authError,
         pendingMfaTicket,
@@ -698,6 +774,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setReducedMotionState(val);
           storage.setReducedMotion(val);
         },
+        updateStudentProfile: async (fields) => {
+          if (!token || !user) throw new Error("Please sign in first.");
+          const result = await api.updateStudentProfile(token, fields);
+          if (!result.success) throw new Error(result.error || "Profile update failed.");
+          const updated = { ...user, ...fields };
+          setUser(updated);
+          await storage.saveSession(token, updated, permissions);
+        },
         activeTab,
         setActiveTab,
         examsLoading,
@@ -709,6 +793,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setExamSearchQuery,
         refreshExams,
         attemptStarting,
+        startingExamId,
         activeAttempt,
         startExam,
         selectAnswer,

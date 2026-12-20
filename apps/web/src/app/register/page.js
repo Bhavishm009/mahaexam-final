@@ -22,7 +22,7 @@ export default async function RegisterPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
-      <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-2">
+      <div className="grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1fr_1.1fr]">
         {/* Left Hero Card */}
         <div className="relative hidden overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-blue-50/70 via-white to-slate-50 p-10 shadow-sm transition-colors lg:block dark:border-slate-800 dark:bg-gradient-to-br dark:from-slate-900 dark:via-blue-950 dark:to-slate-900">
           <div className="relative z-10">
@@ -72,7 +72,7 @@ export default async function RegisterPage() {
         </div>
 
         {/* Right Student Signup Form */}
-        <div className="w-full">
+        <div className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
           <Suspense
             fallback={
               <div className="flex justify-center p-12">

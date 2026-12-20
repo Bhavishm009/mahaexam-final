@@ -1,12 +1,12 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 2,
-  "latestVersionName": "1.1.0",
+  "latestVersionCode": 7,
+  "latestVersionName": "1.4.1",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "MahaExam v1.1.0: Sahyadri Navy & Saffron design system, clean 4-tab navigation, Super Admin MFA login, refined icons, and calm transitions.",
-  "releaseNotesMr": "MahaExam v1.1.0: सह्याद्री नेव्ही आणि भगवी थीम, सुटसुटीत ४-टॅब नेव्हिगेशन, सुपर अ‍ॅडमिन MFA लॉगिन आणि नवीन अ‍ॅप आयकॉन्स.",
-  "fileSizeBytes": 34304044,
-  "publishedAt": "2026-12-20T08:10:00.000Z"
+  "releaseNotes": "MahaExam logo notification icon and cleaner notification screen.",
+  "releaseNotesMr": "सूचना केंद्रातील बॅनर काढला आणि MahaExam लोगो अद्ययावत केला.",
+  "fileSizeBytes": 99616850,
+  "publishedAt": "2026-12-20T10:41:54.067Z"
 }

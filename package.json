@@ -15,7 +15,7 @@
     "lint:fix": "eslint --fix .",
     "db:push": "prisma db push",
     "db:push:all": "node scripts/db-push-all.mjs",
-    "db:seed": "node prisma/seed.js",
+    "db:seed": "node prisma/seed-production-content.mjs",
     "db:seed-pyqs": "node prisma/seed-pyqs.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
@@ -31,9 +31,11 @@
     "web:build": "npm --workspace=@mahaexam/web run build",
     "mobile:start": "npm --workspace=@mahaexam/mobile run start",
     "mobile:android": "npm --workspace=@mahaexam/mobile run android",
+    "mobile:release": "node scripts/build-android-release.mjs",
     "mobile:prebuild": "npm --workspace=@mahaexam/mobile run prebuild:android",
     "mobile:typecheck": "npm --workspace=@mahaexam/mobile run typecheck",
-    "prepare": "node -e \"const fs=require('fs');if(fs.existsSync('.git')&&fs.existsSync('node_modules/husky/bin.js'))require('child_process').execFileSync(process.execPath,['node_modules/husky/bin.js'],{stdio:'inherit'})\""
+    "prepare": "node -e \"const fs=require('fs');if(fs.existsSync('.git')&&fs.existsSync('node_modules/husky/bin.js'))require('child_process').execFileSync(process.execPath,['node_modules/husky/bin.js'],{stdio:'inherit'})\"",
+    "db:seed:content": "node prisma/seed-production-content.mjs --apply"
   },
   "dependencies": {
     "@prisma/client": "^6.14.0",

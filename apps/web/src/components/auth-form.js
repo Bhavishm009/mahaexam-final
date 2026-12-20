@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Key,
   Clock,
+  Loader2,
 } from "lucide-react";
 import { MAHARASHTRA_EXAM_TYPES } from "@/lib/exam-types";
 import { useAuth } from "@/components/auth-provider";
@@ -80,7 +81,8 @@ export function LoginForm() {
             ? "/coaching/dashboard"
             : "/student/dashboard");
 
-      window.location.href = targetRoute;
+      router.replace(targetRoute);
+      router.refresh();
     } catch {
       setError("नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.");
       setLoading(false);
@@ -123,7 +125,8 @@ export function LoginForm() {
             ? "/coaching/dashboard"
             : "/student/dashboard");
 
-      window.location.href = targetRoute;
+      router.replace(targetRoute);
+      router.refresh();
     } catch {
       setError("नेटवर्क त्रुटी. कृपया पुन्हा प्रयत्न करा.");
       setLoading(false);
@@ -219,7 +222,8 @@ export function LoginForm() {
             ? "/coaching/dashboard"
             : "/student/dashboard");
 
-      window.location.href = targetRoute;
+      router.replace(targetRoute);
+      router.refresh();
     } catch (err) {
       if (err.name !== "NotAllowedError") {
         setError(err.message || "Biometric login was cancelled or failed.");
@@ -405,10 +409,11 @@ export function LoginForm() {
             <button
               type="submit"
               disabled={loading || biometricLoading}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-blue-500 active:scale-95 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C2410C] disabled:opacity-60"
             >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               <span>{loading ? "लॉगिन होत आहे..." : "खात्यात लॉगिन करा"}</span>
-              <ArrowRight className="h-4 w-4" />
+              {!loading ? <ArrowRight className="h-4 w-4" /> : null}
             </button>
 
             <div className="relative my-4 flex items-center justify-center">
@@ -551,27 +556,6 @@ export function SignupForm() {
 
         <div>
           <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
-            तयारी करत असलेली परीक्षा (Target Exam)
-          </label>
-          <select
-            value={form.targetExam}
-            onChange={(e) => setForm({ ...form, targetExam: e.target.value })}
-            className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
-          >
-            {MAHARASHTRA_EXAM_TYPES.map((ex) => (
-              <option
-                key={ex.id || ex.value}
-                value={ex.value || ex.name}
-                className="bg-white dark:bg-slate-900"
-              >
-                {ex.label || `${ex.nameMr} (${ex.name})`}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
             पासवर्ड तयार करा
           </label>
           <div className="relative">
@@ -597,10 +581,11 @@ export function SignupForm() {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-blue-500 active:scale-95 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C2410C] disabled:opacity-60"
         >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           <span>{loading ? "नोंदणी होत आहे..." : "मोफत खाते तयार करा"}</span>
-          <ArrowRight className="h-4 w-4" />
+          {!loading ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
       </form>
     </div>
@@ -801,10 +786,11 @@ export function CoachingSignupForm() {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-600 px-6 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-amber-500 active:scale-95 disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#EA580C] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#C2410C] disabled:opacity-60"
         >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           <span>{loading ? "नोंदणी होत आहे..." : "अकॅडेमी रजिस्टर करा"}</span>
-          <ArrowRight className="h-4 w-4" />
+          {!loading ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
       </form>
     </div>

@@ -126,7 +126,7 @@ export async function loginUser({ email, identifier, phone, password }) {
     throw new Error("INVALID_CREDENTIALS");
   }
 
-  // Check if identifier is a phone number (e.g. 7721841331, +917721841331, 917721841331)
+  // Check if identifier is a phone number (e.g. 9876543210, +919876543210, 919876543210)
   const numericOnly = loginIdentifier.replace(/\D/g, "");
   const cleanPhone =
     numericOnly.length === 10

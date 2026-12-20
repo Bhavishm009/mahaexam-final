@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 export function NavigationProgress() {
@@ -15,11 +15,14 @@ export function NavigationProgress() {
 
   useEffect(() => {
     function handleClick(e) {
-      const link = e.target.closest("a");
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest("a") : null;
       if (!link) return;
       const href = link.getAttribute("href");
       if (
         !href ||
+        link.hasAttribute("download") ||
+        link.hasAttribute("data-no-progress") ||
         href.startsWith("#") ||
         href.startsWith("mailto:") ||
         href.startsWith("tel:") ||
@@ -28,7 +31,11 @@ export function NavigationProgress() {
       ) {
         return;
       }
-      if (href.startsWith("/") && href !== pathname) {
+      const destination = new URL(link.href, window.location.href);
+      if (
+        destination.origin === window.location.origin &&
+        (destination.pathname !== pathname || destination.search !== window.location.search)
+      ) {
         setNavigating(true);
       }
     }
@@ -36,6 +43,13 @@ export function NavigationProgress() {
     document.addEventListener("click", handleClick, { capture: true });
     return () => document.removeEventListener("click", handleClick, { capture: true });
   }, [pathname]);
+
+  useEffect(() => {
+    if (!navigating) return;
+    // Clear feedback if navigation is cancelled or the destination fails to load.
+    const timeout = window.setTimeout(() => setNavigating(false), 10000);
+    return () => window.clearTimeout(timeout);
+  }, [navigating]);
 
   if (!navigating) return null;
 

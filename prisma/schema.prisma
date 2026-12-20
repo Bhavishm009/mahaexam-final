@@ -88,7 +88,7 @@ enum AccessStatus {
 }
 
 model Organization {
-  id                    String                  @id @default(cuid())
+  id                    String                  @id @default(uuid(7))
   name                  String
   slug                  String                  @unique
   email                 String?
@@ -127,7 +127,7 @@ model Organization {
 }
 
 model User {
-  id                         String                      @id @default(cuid())
+  id                         String                      @id @default(uuid(7))
   organizationId             String?
   name                       String
   email                      String?                     @unique
@@ -183,7 +183,7 @@ model User {
 }
 
 model StudentProfile {
-  id             String         @id @default(cuid())
+  id             String         @id @default(uuid(7))
   userId         String         @unique
   education      String?
   dateOfBirth    DateTime?
@@ -200,7 +200,7 @@ model StudentProfile {
 }
 
 model TeacherProfile {
-  id             String       @id @default(cuid())
+  id             String       @id @default(uuid(7))
   userId         String       @unique
   organizationId String
   createdAt      DateTime     @default(now())
@@ -210,7 +210,7 @@ model TeacherProfile {
 }
 
 model Batch {
-  id             String           @id @default(cuid())
+  id             String           @id @default(uuid(7))
   organizationId String
   name           String
   examType       String
@@ -229,7 +229,7 @@ model Batch {
 }
 
 model BatchStudent {
-  id        String         @id @default(cuid())
+  id        String         @id @default(uuid(7))
   batchId   String
   studentId String
   joinedAt  DateTime       @default(now())
@@ -240,7 +240,7 @@ model BatchStudent {
 }
 
 model Subject {
-  id             String              @id @default(cuid())
+  id             String              @id @default(uuid(7))
   name           String              @unique
   nameMr         String
   slug           String              @unique
@@ -257,7 +257,7 @@ model Subject {
 }
 
 model Question {
-  id                 String                @id @default(cuid())
+  id                 String                @id @default(uuid(7))
   organizationId     String?
   subjectId          String
   topicId            String?
@@ -293,7 +293,7 @@ model Question {
 }
 
 model QuestionOption {
-  id             String              @id @default(cuid())
+  id             String              @id @default(uuid(7))
   questionId     String
   optionText     String
   optionTextMr   String?
@@ -306,7 +306,7 @@ model QuestionOption {
 }
 
 model Exam {
-  id                  String                   @id @default(cuid())
+  id                  String                   @id @default(uuid(7))
   organizationId      String?
   title               String
   slug                String                   @unique
@@ -362,7 +362,7 @@ model Exam {
 }
 
 model ExamQuestion {
-  id            String    @id @default(cuid())
+  id            String    @id @default(uuid(7))
   examId        String
   questionId    String
   questionOrder Int
@@ -375,7 +375,7 @@ model ExamQuestion {
 }
 
 model ExamBatch {
-  id      String @id @default(cuid())
+  id      String @id @default(uuid(7))
   examId  String
   batchId String
   exam    Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
@@ -385,7 +385,7 @@ model ExamBatch {
 }
 
 model ExamStudent {
-  id        String @id @default(cuid())
+  id        String @id @default(uuid(7))
   examId    String
   studentId String
   exam      Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
@@ -395,7 +395,7 @@ model ExamStudent {
 }
 
 model ExamAttempt {
-  id                String              @id @default(cuid())
+  id                String              @id @default(uuid(7))
   examId            String
   studentId         String
   startedAt         DateTime
@@ -425,7 +425,7 @@ model ExamAttempt {
 }
 
 model AttemptQuestion {
-  id              String      @id @default(cuid())
+  id              String      @id @default(uuid(7))
   attemptId       String
   questionId      String?
   questionOrder   Int         @default(0)
@@ -444,7 +444,7 @@ model AttemptQuestion {
 }
 
 model AttemptAnswer {
-  id               String      @id @default(cuid())
+  id               String      @id @default(uuid(7))
   attemptId        String
   questionId       String
   selectedOptionId String?
@@ -461,7 +461,7 @@ model AttemptAnswer {
 }
 
 model ExamViolation {
-  id        String        @id @default(cuid())
+  id        String        @id @default(uuid(7))
   attemptId String
   type      ViolationType
   timestamp DateTime      @default(now())
@@ -474,7 +474,7 @@ model ExamViolation {
 }
 
 model Result {
-  id               String          @id @default(cuid())
+  id               String          @id @default(uuid(7))
   attemptId        String          @unique
   studentId        String
   examId           String
@@ -495,7 +495,7 @@ model Result {
 }
 
 model ResultSubject {
-  id              String  @id @default(cuid())
+  id              String  @id @default(uuid(7))
   resultId        String
   subjectId       String
   correctCount    Int
@@ -510,7 +510,7 @@ model ResultSubject {
 }
 
 model Purchase {
-  id           String       @id @default(cuid())
+  id           String       @id @default(uuid(7))
   userId       String
   examId       String?
   productName  String
@@ -524,7 +524,7 @@ model Purchase {
 }
 
 model Subscription {
-  id                     String       @id @default(cuid())
+  id                     String       @id @default(uuid(7))
   organizationId         String
   plan                   String
   status                 String
@@ -541,7 +541,7 @@ model Subscription {
 }
 
 model AuthSession {
-  id        String   @id @default(cuid())
+  id        String   @id @default(uuid(7))
   userId    String
   tokenHash String   @unique
   expiresAt DateTime
@@ -552,7 +552,7 @@ model AuthSession {
 }
 
 model ExamResult {
-  id                 String            @id @default(cuid())
+  id                 String            @id @default(uuid(7))
   attemptId          String            @unique
   examId             String
   studentId          String
@@ -585,7 +585,7 @@ model ExamResult {
 }
 
 model SubjectResult {
-  id              String     @id @default(cuid())
+  id              String     @id @default(uuid(7))
   resultId        String
   subjectId       String
   totalQuestions  Int
@@ -601,7 +601,7 @@ model SubjectResult {
 }
 
 model SubscriptionPlan {
-  id            String                 @id @default(cuid())
+  id            String                 @id @default(uuid(7))
   name          String
   slug          String                 @unique
   description   String?
@@ -618,7 +618,7 @@ model SubscriptionPlan {
 }
 
 model CoachingSubscription {
-  id                     String             @id @default(cuid())
+  id                     String             @id @default(uuid(7))
   organizationId         String
   planId                 String
   status                 SubscriptionStatus @default(PENDING)
@@ -648,7 +648,7 @@ enum SubscriptionStatus {
 }
 
 model AuditLog {
-  id             String        @id @default(cuid())
+  id             String        @id @default(uuid(7))
   organizationId String?
   userId         String?
   action         String
@@ -665,7 +665,7 @@ model AuditLog {
 }
 
 model Job {
-  id          String    @id @default(cuid())
+  id          String    @id @default(uuid(7))
   type        String
   status      JobStatus @default(PENDING)
   payload     Json
@@ -681,7 +681,7 @@ model Job {
 }
 
 model EmailDelivery {
-  id         String      @id @default(cuid())
+  id         String      @id @default(uuid(7))
   userId     String?
   email      String
   template   String
@@ -710,7 +710,7 @@ enum EmailStatus {
 }
 
 model Chapter {
-  id             String              @id @default(cuid())
+  id             String              @id @default(uuid(7))
   subjectId      String
   name           String
   nameMr         String?
@@ -726,7 +726,7 @@ model Chapter {
 }
 
 model QuestionTag {
-  id        String           @id @default(cuid())
+  id        String           @id @default(uuid(7))
   name      String           @unique
   questions QuestionTagMap[]
 }
@@ -741,7 +741,7 @@ model QuestionTagMap {
 }
 
 model QuestionBankQuestion {
-  id             String             @id @default(cuid())
+  id             String             @id @default(uuid(7))
   questionId     String
   organizationId String?
   source         String             @default("PLATFORM")
@@ -766,7 +766,7 @@ enum QuestionDifficulty {
 }
 
 model ExamDraft {
-  id                   String              @id @default(cuid())
+  id                   String              @id @default(uuid(7))
   organizationId       String?
   createdById          String
   title                String
@@ -796,7 +796,7 @@ model ExamDraft {
 }
 
 model ExamDraftQuestion {
-  id            String    @id @default(cuid())
+  id            String    @id @default(uuid(7))
   draftId       String
   questionId    String
   order         Int
@@ -836,7 +836,7 @@ enum DraftStatus {
 }
 
 model ExamNotification {
-  id          String                     @id @default(cuid())
+  id          String                     @id @default(uuid(7))
   examId      String
   userId      String
   type        ExamNotificationType
@@ -852,7 +852,7 @@ model ExamNotification {
 }
 
 model ExamCalendarEvent {
-  id             String            @id @default(cuid())
+  id             String            @id @default(uuid(7))
   examId         String
   organizationId String?
   title          String
@@ -886,7 +886,7 @@ enum CalendarEventType {
 }
 
 model ExamAttemptEvent {
-  id        String           @id @default(cuid())
+  id        String           @id @default(uuid(7))
   attemptId String
   userId    String
   type      AttemptEventType
@@ -899,7 +899,7 @@ model ExamAttemptEvent {
 }
 
 model ExamAttemptAnswer {
-  id         String          @id @default(cuid())
+  id         String          @id @default(uuid(7))
   attemptId  String
   questionId String
   optionId   String?
@@ -932,7 +932,7 @@ enum AttemptEventType {
 }
 
 model ExamResultSummary {
-  id               String              @id @default(cuid())
+  id               String              @id @default(uuid(7))
   attemptId        String              @unique
   studentId        String
   examId           String
@@ -958,7 +958,7 @@ model ExamResultSummary {
 }
 
 model ExamResultSubject {
-  id         String            @id @default(cuid())
+  id         String            @id @default(uuid(7))
   resultId   String
   subjectId  String
   total      Float
@@ -973,7 +973,7 @@ model ExamResultSubject {
 }
 
 model ExamResultChapter {
-  id         String            @id @default(cuid())
+  id         String            @id @default(uuid(7))
   resultId   String
   chapterId  String
   total      Float
@@ -988,7 +988,7 @@ model ExamResultChapter {
 }
 
 model PaymentOrder {
-  id                String          @id @default(cuid())
+  id                String          @id @default(uuid(7))
   userId            String
   examId            String?
   organizationId    String?
@@ -1014,7 +1014,7 @@ model PaymentOrder {
 }
 
 model PaymentEvent {
-  id              String       @id @default(cuid())
+  id              String       @id @default(uuid(7))
   paymentOrderId  String
   providerEventId String       @unique
   eventType       String
@@ -1028,7 +1028,7 @@ model PaymentEvent {
 }
 
 model CoachingAuditLog {
-  id             String       @id @default(cuid())
+  id             String       @id @default(uuid(7))
   organizationId String
   actorId        String
   action         String
@@ -1043,7 +1043,7 @@ model CoachingAuditLog {
 }
 
 model CoachingNotification {
-  id             String                   @id @default(cuid())
+  id             String                   @id @default(uuid(7))
   organizationId String
   title          String
   message        String
@@ -1064,7 +1064,7 @@ enum CoachingNotificationType {
 }
 
 model StudentNotification {
-  id        String                  @id @default(cuid())
+  id        String                  @id @default(uuid(7))
   userId    String
   title     String
   message   String
@@ -1091,7 +1091,7 @@ enum ExamVisibility {
 }
 
 model GlobalExamNotification {
-  id        String   @id @default(cuid())
+  id        String   @id @default(uuid(7))
   examId    String
   title     String
   message   String
@@ -1102,7 +1102,7 @@ model GlobalExamNotification {
 }
 
 model QuestionImportBatch {
-  id             String               @id @default(cuid())
+  id             String               @id @default(uuid(7))
   organizationId String?
   createdById    String
   filename       String
@@ -1129,7 +1129,7 @@ enum QuestionImportStatus {
 }
 
 model QuestionShareGrant {
-  id             String       @id @default(cuid())
+  id             String       @id @default(uuid(7))
   questionId     String
   organizationId String
   grantedById    String
@@ -1142,7 +1142,7 @@ model QuestionShareGrant {
 }
 
 model ExamQuestionSnapshot {
-  id               String   @id @default(cuid())
+  id               String   @id @default(uuid(7))
   examId           String
   sourceQuestionId String?
   position         Int
@@ -1157,7 +1157,7 @@ model ExamQuestionSnapshot {
 }
 
 model ExamSection {
-  id               String @id @default(cuid())
+  id               String @id @default(uuid(7))
   examId           String
   name             String
   position         Int
@@ -1170,7 +1170,7 @@ model ExamSection {
 }
 
 model ExamQuestionPool {
-  id            String                @id @default(cuid())
+  id            String                @id @default(uuid(7))
   examId        String
   name          String
   sectionName   String?
@@ -1186,7 +1186,7 @@ model ExamQuestionPool {
 }
 
 model ExamPublishAudit {
-  id           String            @id @default(cuid())
+  id           String            @id @default(uuid(7))
   examId       String
   actorId      String
   action       ExamPublishAction
@@ -1213,7 +1213,7 @@ enum ExamPublishAction {
 }
 
 model ExamLeaderboard {
-  id         String     @id @default(cuid())
+  id         String     @id @default(uuid(7))
   examId     String
   resultId   String
   studentId  String
@@ -1229,7 +1229,7 @@ model ExamLeaderboard {
 }
 
 model CoachingExamAggregate {
-  id             String       @id @default(cuid())
+  id             String       @id @default(uuid(7))
   organizationId String
   examId         String
   attempts       Int          @default(0)
@@ -1329,7 +1329,7 @@ enum KycStatus {
 }
 
 model Topic {
-  id        String        @id @default(cuid())
+  id        String        @id @default(uuid(7))
   subjectId String?
   chapterId String?
   name      String
@@ -1349,7 +1349,7 @@ model Topic {
 }
 
 model Notification {
-  id             String           @id @default(cuid())
+  id             String           @id @default(uuid(7))
   userId         String?
   studentId      String?
   organizationId String?
@@ -1372,7 +1372,7 @@ model Notification {
 }
 
 model Payment {
-  id                      String                 @id @default(cuid())
+  id                      String                 @id @default(uuid(7))
   userId                  String?
   organizationId          String?
   subscriptionId          String?
@@ -1418,7 +1418,7 @@ model Payment {
 }
 
 model ExamPurchase {
-  id                String         @id @default(cuid())
+  id                String         @id @default(uuid(7))
   userId            String
   examId            String
   paymentOrderId    String?        @unique
@@ -1439,7 +1439,7 @@ model ExamPurchase {
 }
 
 model ExamEntitlement {
-  id             String            @id @default(cuid())
+  id             String            @id @default(uuid(7))
   studentId      String
   examId         String
   source         EntitlementSource
@@ -1459,7 +1459,7 @@ model ExamEntitlement {
 }
 
 model PaymentWebhookEvent {
-  id           String             @id @default(cuid())
+  id           String             @id @default(uuid(7))
   provider     PaymentProvider    @default(RAZORPAY)
   eventId      String
   eventType    String
@@ -1475,7 +1475,7 @@ model PaymentWebhookEvent {
 }
 
 model CoachingBatch {
-  id              String                @id @default(cuid())
+  id              String                @id @default(uuid(7))
   organizationId  String
   name            String
   code            String                @unique
@@ -1491,7 +1491,7 @@ model CoachingBatch {
 }
 
 model BatchMembership {
-  id        String           @id @default(cuid())
+  id        String           @id @default(uuid(7))
   batchId   String
   studentId String
   status    MembershipStatus @default(ACTIVE)
@@ -1504,7 +1504,7 @@ model BatchMembership {
 }
 
 model BatchExamAssignment {
-  id         String        @id @default(cuid())
+  id         String        @id @default(uuid(7))
   batchId    String
   examId     String
   startsAt   DateTime?
@@ -1517,7 +1517,7 @@ model BatchExamAssignment {
 }
 
 model CoachingExamProduct {
-  id             String       @id @default(cuid())
+  id             String       @id @default(uuid(7))
   organizationId String
   examId         String       @unique
   price          Float
@@ -1531,7 +1531,7 @@ model CoachingExamProduct {
 }
 
 model MarketplaceTransfer {
-  id                 String                @id @default(cuid())
+  id                 String                @id @default(uuid(7))
   paymentId          String
   organizationId     String
   grossAmount        Float
@@ -1551,7 +1551,7 @@ model MarketplaceTransfer {
 }
 
 model CoachingPayoutAccount {
-  id                String              @id @default(cuid())
+  id                String              @id @default(uuid(7))
   organizationId    String              @unique
   provider          PaymentProvider     @default(RAZORPAY)
   razorpayAccountId String?             @unique
@@ -1567,7 +1567,7 @@ model CoachingPayoutAccount {
 }
 
 model PayoutTransferEvent {
-  id                    String              @id @default(cuid())
+  id                    String              @id @default(uuid(7))
   marketplaceTransferId String
   eventId               String              @unique
   eventType             String
@@ -1581,7 +1581,7 @@ model PayoutTransferEvent {
 }
 
 model StudentPerformanceSnapshot {
-  id              String   @id @default(cuid())
+  id              String   @id @default(uuid(7))
   studentId       String   @unique
   examsCompleted  Int      @default(0)
   averagePercent  Float    @default(0)
@@ -1592,7 +1592,7 @@ model StudentPerformanceSnapshot {
 }
 
 model PushSubscription {
-  id        String   @id @default(cuid())
+  id        String   @id @default(uuid(7))
   endpoint  String   @unique
   p256dh    String
   auth      String
@@ -1608,7 +1608,7 @@ model PushSubscription {
 }
 
 model CoachingInvite {
-  id             String         @id @default(cuid())
+  id             String         @id @default(uuid(7))
   organizationId String
   batchId        String?
   code           String         @unique
@@ -1627,7 +1627,7 @@ model CoachingInvite {
 }
 
 model PasskeyCredential {
-  id           String   @id @default(cuid())
+  id           String   @id @default(uuid(7))
   userId       String
   credentialId String   @unique
   publicKey    String
@@ -1643,7 +1643,7 @@ model PasskeyCredential {
 }
 
 model SeoSetting {
-  id             String   @id @default(cuid())
+  id             String   @id @default(uuid(7))
   route          String   @unique
   title          String
   titleMr        String?
@@ -1658,7 +1658,7 @@ model SeoSetting {
 }
 
 model JobAlert {
-  id               String   @id @default(cuid())
+  id               String   @id @default(uuid(7))
   slug             String   @unique
   department       String
   departmentMr     String?
@@ -1684,7 +1684,7 @@ model JobAlert {
 }
 
 model BlogPost {
-  id         String   @id @default(cuid())
+  id         String   @id @default(uuid(7))
   slug       String   @unique
   title      String
   titleMr    String?

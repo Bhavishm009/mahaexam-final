@@ -15,6 +15,7 @@ import {
   LogOut,
   User as UserIcon,
   Bell,
+  Download,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLanguage } from "@/components/language-provider";
@@ -30,7 +31,6 @@ function PublicDefaultAuthActions({ isLoginPage, isRegisterPage, t }) {
       {!isLoginPage && (
         <Link
           href="/login"
-          prefetch={false}
           className="rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-400"
         >
           {t.signIn}
@@ -39,7 +39,6 @@ function PublicDefaultAuthActions({ isLoginPage, isRegisterPage, t }) {
       {!isRegisterPage && (
         <Link
           href="/register"
-          prefetch={false}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#EA580C] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors duration-150 hover:bg-[#C2410C]"
         >
           <span>{t.startFree}</span>
@@ -228,7 +227,6 @@ export function PublicNavbar() {
         <nav className="hidden items-center gap-1.5 md:flex lg:gap-2">
           <Link
             href="/exams"
-            prefetch={false}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400 ${
               pathname?.startsWith("/exams") || pathname?.startsWith("/exam")
                 ? "bg-blue-50 font-bold text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
@@ -239,7 +237,6 @@ export function PublicNavbar() {
           </Link>
           <Link
             href="/jobs"
-            prefetch={false}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400 ${
               pathname === "/jobs"
                 ? "bg-blue-50 font-bold text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
@@ -253,7 +250,6 @@ export function PublicNavbar() {
           </Link>
           <Link
             href="/blogs"
-            prefetch={false}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition hover:bg-slate-100 hover:text-blue-600 dark:hover:bg-slate-800 dark:hover:text-blue-400 ${
               pathname?.startsWith("/blogs")
                 ? "bg-blue-50 font-bold text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
@@ -262,6 +258,14 @@ export function PublicNavbar() {
           >
             {t.navBlogs}
           </Link>
+          <a
+            href="/downloads/mahaexam-latest.apk"
+            download="MahaExam.apk"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1E3A8A] transition hover:bg-[#DBEAFE] dark:bg-[#111C33] dark:text-blue-300 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5 text-[#EA580C]" />
+            <span>Android App</span>
+          </a>
         </nav>
 
         {/* Action Buttons, Language Toggle & Theme Toggle */}
@@ -279,30 +283,34 @@ export function PublicNavbar() {
 
           <ThemeToggle />
 
-          {/* Desktop Auth Controls wrapped in Suspense with instant public fallback */}
-          <Suspense
-            fallback={
-              <PublicDefaultAuthActions
-                isLoginPage={isLoginPage}
-                isRegisterPage={isRegisterPage}
-                t={t}
-              />
-            }
-          >
-            <NavbarAuthControls
-              user={user}
-              logout={logout}
-              userMenuOpen={userMenuOpen}
-              setUserMenuOpen={setUserMenuOpen}
-              userMenuRef={userMenuRef}
-              dashboardHref={dashboardHref}
-              profileHref={profileHref}
-              isLoginPage={isLoginPage}
-              isRegisterPage={isRegisterPage}
-              language={language}
-              t={t}
-            />
-          </Suspense>
+          {pathname === "/" && !user ? null : (
+            <>
+              {/* Desktop Auth Controls wrapped in Suspense with instant public fallback */}
+              <Suspense
+                fallback={
+                  <PublicDefaultAuthActions
+                    isLoginPage={isLoginPage}
+                    isRegisterPage={isRegisterPage}
+                    t={t}
+                  />
+                }
+              >
+                <NavbarAuthControls
+                  user={user}
+                  logout={logout}
+                  userMenuOpen={userMenuOpen}
+                  setUserMenuOpen={setUserMenuOpen}
+                  userMenuRef={userMenuRef}
+                  dashboardHref={dashboardHref}
+                  profileHref={profileHref}
+                  isLoginPage={isLoginPage}
+                  isRegisterPage={isRegisterPage}
+                  language={language}
+                  t={t}
+                />
+              </Suspense>
+            </>
+          )}
         </div>
 
         {/* Mobile controls */}

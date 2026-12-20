@@ -20,6 +20,7 @@ export function ExamsScreen() {
     refreshExams,
     startExam,
     attemptStarting,
+    startingExamId,
     can,
   } = useApp();
 
@@ -38,7 +39,7 @@ export function ExamsScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
       refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
     >
       <View
@@ -154,7 +155,7 @@ export function ExamsScreen() {
             <ExamRowCard
               exam={exam}
               canAttempt={canAttempt}
-              starting={attemptStarting}
+              starting={attemptStarting && startingExamId === exam.id}
               onStart={() => startExam(exam.id)}
             />
           </AnimatedStagger>

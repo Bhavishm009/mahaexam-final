@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { getAllCuratedRealQuestions, REAL_EXAM_BLUEPRINTS } from "./real-questions/index.js";
 
 function shuffleArray(items) {
@@ -40,53 +41,8 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     await prismaClient.organization.deleteMany({});
   }
 
-  // Ensure existing Super Admin (bhavishm009@gmail.com) exists, NEVER touch password if already set
-  let superAdmin = await prismaClient.user.findUnique({
-    where: { email: "bhavishm009@gmail.com" },
-  });
-  if (!superAdmin) {
-    const fallbackHash = await bcrypt.hash("ChangeMeNow@2026", 12);
-    superAdmin = await prismaClient.user.create({
-      data: {
-        name: "Bhavish Muneshwar",
-        email: "bhavishm009@gmail.com",
-        passwordHash: fallbackHash,
-        role: "SUPER_ADMIN",
-        status: "ACTIVE",
-      },
-    });
-  }
-
-  // Keep/ensure dedicated test student account (non-admin)
-  const testPasswordHash = await bcrypt.hash("testPassword123", 12);
-  await prismaClient.user.upsert({
-    where: { email: "test.student@mahaexam.com" },
-    update: { role: "STUDENT", status: "ACTIVE", organizationId: null },
-    create: {
-      name: "Test Student",
-      email: "test.student@mahaexam.com",
-      phone: "9999999999",
-      passwordHash: testPasswordHash,
-      role: "STUDENT",
-      status: "ACTIVE",
-      studentProfile: {
-        create: {
-          education: "Graduate",
-          district: "Pune",
-          targetExam: "Police Bharti",
-          coachingStatus: "INDIVIDUAL",
-        },
-      },
-    },
-  });
-
-  // Remove any synthetic example.com test accounts if present
-  await prismaClient.user.deleteMany({
-    where: { email: { in: ["academy@example.com", "student@example.com", "admin@example.com"] } },
-  });
-
-  // 2. Clean old formulaic exams, attempts, results, payments referencing deleted exams
-  console.warn("🧹 Purging old synthetic/incomplete exams and fake loop questions...");
+  // 2. Clean old exams, attempts, results, questions before user purge (FK order)
+  console.warn("🧹 Purging old exams, attempts, and resetting clean 50-100Q bank...");
   await prismaClient.examAttemptEvent.deleteMany({});
   await prismaClient.examAttemptAnswer.deleteMany({});
   await prismaClient.attemptAnswer.deleteMany({});
@@ -121,6 +77,41 @@ export async function runCompleteDatabaseSeed(prismaClient) {
   await prismaClient.questionTagMap.deleteMany({});
   await prismaClient.questionOption.deleteMany({});
   await prismaClient.question.deleteMany({});
+
+  // Keep ONLY one Super Admin user (bhavishm009@gmail.com) and purge all other/test users
+  await prismaClient.auditLog.deleteMany({});
+  await prismaClient.passkeyCredential.deleteMany({});
+  await prismaClient.authSession.deleteMany({});
+  await prismaClient.pushSubscription.deleteMany({});
+  await prismaClient.notification.deleteMany({});
+  await prismaClient.studentNotification.deleteMany({});
+  await prismaClient.studentPerformanceSnapshot.deleteMany({});
+  await prismaClient.purchase.deleteMany({});
+  await prismaClient.studentProfile.deleteMany({
+    where: { user: { email: { not: "bhavishm009@gmail.com" } } },
+  });
+  await prismaClient.user.deleteMany({
+    where: { email: { not: "bhavishm009@gmail.com" } },
+  });
+
+  let superAdmin = await prismaClient.user.findUnique({
+    where: { email: "bhavishm009@gmail.com" },
+  });
+  if (!superAdmin) {
+    const rawPass =
+      process.env.SUPER_ADMIN_PASSWORD || crypto.randomBytes(14).toString("base64url");
+    const fallbackHash = await bcrypt.hash(rawPass, 12);
+    superAdmin = await prismaClient.user.create({
+      data: {
+        name: "Bhavish Muneshwar",
+        email: "bhavishm009@gmail.com",
+        passwordHash: fallbackHash,
+        role: "SUPER_ADMIN",
+        status: "ACTIVE",
+        mfaEnabled: false,
+      },
+    });
+  }
 
   // 3. Upsert Canonical Subjects
   const subjectsData = [
@@ -247,37 +238,46 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     }
   }
 
-  // 5. Partition unique non-overlapping questions into 24 LIVE Exams
-  const usedIds = new Set();
-  const QUESTIONS_PER_EXAM = Math.min(
-    25,
-    Math.floor(allInserted.length / REAL_EXAM_BLUEPRINTS.length),
-  );
+  // 5. Assign 50 or 100 unique non-duplicate real questions per LIVE exam
+  const globalAssignedIds = new Set();
 
-  function pickQuestionsForExam(preferredSubjects, targetCount) {
+  function pickQuestionsForExam(preferredSubjects, targetCount, examIndex) {
     const chosen = [];
-    // Pass 1: Round-robin across preferred subjects
-    let added = true;
-    while (chosen.length < targetCount && added) {
-      added = false;
-      for (const sub of preferredSubjects) {
+    const examSeenIds = new Set();
+    const offset = examIndex * 7;
+
+    // Pass 1: Round-robin across preferred subjects (with deterministic offset so exams stay varied)
+    const buckets = preferredSubjects.map((sub) => insertedBySubject[sub] || []);
+    let cursor = 0;
+    let progress = true;
+    while (chosen.length < targetCount && progress) {
+      progress = false;
+      for (const pool of buckets) {
         if (chosen.length >= targetCount) break;
-        const pool = insertedBySubject[sub] || [];
-        const nextQ = pool.find((x) => !usedIds.has(x.id));
-        if (nextQ) {
-          usedIds.add(nextQ.id);
-          chosen.push(nextQ);
-          added = true;
+        if (pool.length === 0) continue;
+        for (let step = 0; step < pool.length; step++) {
+          const candidate = pool[(offset + cursor + step) % pool.length];
+          if (!examSeenIds.has(candidate.id)) {
+            examSeenIds.add(candidate.id);
+            globalAssignedIds.add(candidate.id);
+            chosen.push(candidate);
+            progress = true;
+            break;
+          }
         }
       }
+      cursor++;
     }
-    // Pass 2: Top up from remaining unused real questions if a preferred bucket was exhausted
-    if (chosen.length < targetCount) {
-      for (const q of allInserted) {
+
+    // Pass 2: Top up from broader real bank (never duplicate inside same exam)
+    if (chosen.length < targetCount && allInserted.length > 0) {
+      for (let step = 0; step < allInserted.length; step++) {
         if (chosen.length >= targetCount) break;
-        if (!usedIds.has(q.id)) {
-          usedIds.add(q.id);
-          chosen.push(q);
+        const candidate = allInserted[(offset * 3 + step) % allInserted.length];
+        if (!examSeenIds.has(candidate.id)) {
+          examSeenIds.add(candidate.id);
+          globalAssignedIds.add(candidate.id);
+          chosen.push(candidate);
         }
       }
     }
@@ -286,7 +286,8 @@ export async function runCompleteDatabaseSeed(prismaClient) {
 
   for (let i = 0; i < REAL_EXAM_BLUEPRINTS.length; i++) {
     const bp = REAL_EXAM_BLUEPRINTS[i];
-    const assignedQuestions = pickQuestionsForExam(bp.preferredSubjects, QUESTIONS_PER_EXAM);
+    const targetCount = bp.questionCount || 50;
+    const assignedQuestions = pickQuestionsForExam(bp.preferredSubjects, targetCount, i);
 
     const exam = await prismaClient.exam.create({
       data: {
@@ -396,6 +397,6 @@ export async function runCompleteDatabaseSeed(prismaClient) {
   return {
     examsCount: REAL_EXAM_BLUEPRINTS.length,
     questionsCount: allInserted.length,
-    uniqueAssignedCount: usedIds.size,
+    uniqueAssignedCount: globalAssignedIds.size,
   };
 }

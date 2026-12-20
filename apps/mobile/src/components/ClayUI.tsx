@@ -1,5 +1,13 @@
 import React, { useEffect } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
@@ -73,6 +81,7 @@ export function ClayButton({
   icon,
   color,
   disabled = false,
+  loading = false,
   style,
 }: {
   title: string;
@@ -80,14 +89,16 @@ export function ClayButton({
   icon?: React.ReactNode;
   color?: string;
   disabled?: boolean;
+  loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { palette } = useApp();
-  const bg = disabled ? palette.muted : color || palette.primary;
+  const isDisabled = disabled || loading;
+  const bg = isDisabled ? palette.muted : color || palette.primary;
 
   return (
     <Pressable
-      disabled={disabled}
+      disabled={isDisabled}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
@@ -105,20 +116,20 @@ export function ClayButton({
           justifyContent: "center",
           shadowColor: palette.shadow,
           shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: disabled ? 0 : 0.12,
+          shadowOpacity: isDisabled ? 0 : 0.12,
           shadowRadius: 4,
-          elevation: disabled ? 0 : 2,
+          elevation: isDisabled ? 0 : 2,
           gap: 8,
         },
-        pressed && !disabled ? { opacity: MOTION_SPEC.pressOpacity } : null,
+        pressed && !isDisabled ? { opacity: MOTION_SPEC.pressOpacity } : null,
         style,
       ]}
     >
-      {icon}
+      {loading ? <ActivityIndicator size="small" color={palette.mutedForeground} /> : icon}
       <Text
         numberOfLines={1}
         style={{
-          color: disabled ? palette.mutedForeground : "#FFFFFF",
+          color: isDisabled ? palette.mutedForeground : "#FFFFFF",
           fontSize: 15,
           fontWeight: "700",
         }}
@@ -296,88 +307,97 @@ export function AnimatedTabBar({
   return (
     <View
       style={{
-        flexDirection: "row",
-        backgroundColor: palette.surface,
-        borderTopWidth: 1,
-        borderColor: palette.border,
+        paddingHorizontal: 12,
         paddingTop: 6,
-        paddingBottom: 8,
-        paddingHorizontal: 10,
-        shadowColor: palette.shadow,
-        shadowOffset: { width: 0, height: -2 },
-        shadowOpacity: palette.isDark ? 0.25 : 0.05,
-        shadowRadius: 8,
-        elevation: 8,
+        paddingBottom: 6,
+        backgroundColor: "transparent",
       }}
     >
-      {tabs.map((tab) => {
-        const active = tab.key === activeTab;
-        const color = active ? palette.primary : palette.mutedForeground;
-        return (
-          <Pressable
-            key={tab.key}
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              onSelect(tab.key);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={({ pressed }) => [
-              {
+      <View
+        style={{
+          flexDirection: "row",
+          backgroundColor: palette.isDark ? "rgba(24,32,48,0.86)" : "rgba(255,255,255,0.86)",
+          borderWidth: 1,
+          borderColor: palette.isDark ? "rgba(255,255,255,0.12)" : "rgba(30,50,80,0.12)",
+          borderRadius: 24,
+          padding: 5,
+          shadowColor: palette.shadow,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: palette.isDark ? 0.22 : 0.09,
+          shadowRadius: 8,
+          elevation: 4,
+        }}
+      >
+        {tabs.map((tab) => {
+          const active = tab.key === activeTab;
+          const color = active ? palette.primary : palette.mutedForeground;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                onSelect(tab.key);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={({ pressed }) => ({
                 flex: 1,
                 minHeight: 54,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 4,
-                borderRadius: RADIUS.md,
-              },
-              pressed ? { opacity: 0.8 } : null,
-            ]}
-          >
-            <View
-              style={{
-                paddingHorizontal: 18,
-                paddingVertical: 5,
-                borderRadius: RADIUS.pill,
-                backgroundColor: active ? palette.primaryContainer : "transparent",
-                position: "relative",
-              }}
+                gap: 1,
+                borderRadius: 19,
+                opacity: pressed ? 0.75 : 1,
+              })}
             >
-              {tab.icon(color, 21)}
-              {tab.badge && tab.badge > 0 ? (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: -2,
-                    right: 4,
-                    minWidth: 16,
-                    height: 16,
-                    borderRadius: 8,
-                    backgroundColor: palette.secondary,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    paddingHorizontal: 3,
-                  }}
-                >
-                  <Text style={{ color: "#fff", fontSize: 10, fontWeight: "800" }}>
-                    {tab.badge > 9 ? "9+" : tab.badge}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 12,
-                fontWeight: active ? "800" : "600",
-                color,
-              }}
-            >
-              {isMarathi ? tab.labelMr : tab.labelEn}
-            </Text>
-          </Pressable>
-        );
-      })}
+              <View
+                style={{
+                  width: 28,
+                  height: 26,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: "transparent",
+                }}
+              >
+                {tab.icon(color, 21)}
+                {tab.badge && tab.badge > 0 ? (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      right: 1,
+                      minWidth: 15,
+                      height: 15,
+                      borderRadius: 8,
+                      backgroundColor: palette.secondary,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontSize: 9, fontWeight: "800" }}>
+                      {tab.badge > 9 ? "9+" : tab.badge}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 11, fontWeight: active ? "800" : "600", color }}
+              >
+                {isMarathi ? tab.labelMr : tab.labelEn}
+              </Text>
+              <View
+                style={{
+                  width: 14,
+                  height: 3,
+                  borderRadius: 2,
+                  backgroundColor: active ? palette.primary : "transparent",
+                }}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }

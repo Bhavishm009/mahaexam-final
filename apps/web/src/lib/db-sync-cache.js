@@ -203,12 +203,12 @@ export async function getOrComputeSyncStatus(forceRefresh = false) {
   }
 
   const secondaryStatus = {
-    connected: Boolean(secondaryPrisma),
-    host: "exam-kids.i.aivencloud.com",
-    port: 20770,
-    provider: "Aiven PostgreSQL (Secondary Backup)",
+    connected: false,
+    host: "disabled",
+    port: 0,
+    provider: "Single Primary Supabase PostgreSQL",
     latencyMs: primaryStatus.latencyMs,
-    architecture: "Secondary Standby / Backup Mirror",
+    architecture: "Primary Pooler + Direct",
   };
 
   const failoverIncident = {

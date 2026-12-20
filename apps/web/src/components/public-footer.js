@@ -2,7 +2,8 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
-import { ShieldCheck, Award, Globe, Heart, LogOut } from "lucide-react";
+import Image from "next/image";
+import { ShieldCheck, Award, Globe, Heart, LogOut, Download } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useAuth } from "@/components/auth-provider";
 
@@ -85,11 +86,15 @@ export function PublicFooter() {
           {/* Brand Column */}
           <div className="space-y-3 lg:col-span-2">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="grid h-8 w-8 place-items-center rounded-xl bg-blue-600 font-black text-white">
-                M
-              </div>
+              <Image
+                src="/icons/icon-192.png"
+                alt="MahaExam"
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded-xl"
+              />
               <span className="text-lg font-black text-slate-900 dark:text-white">
-                Maha<span className="text-blue-600 dark:text-blue-400">Exam</span>
+                Maha<span className="text-[#EA580C]">Exam</span>
               </span>
             </Link>
             <p className="max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
@@ -97,6 +102,20 @@ export function PublicFooter() {
                 ? "महाराष्ट्र पोलीस भरती, MPSC, तलाठी, जिल्हा परिषद आणि सर्व स्पर्धा परीक्षांसाठी महाराष्ट्रातील अग्रगण्य ऑनलाइन परीक्षा पोर्टल."
                 : "Maharashtra’s leading examination portal for Police Bharti, MPSC, Talathi, Zilla Parishad, and competitive coaching institutes."}
             </p>
+            <div className="pt-1">
+              <a
+                href="/downloads/mahaexam-latest.apk"
+                download="MahaExam.apk"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#172554]"
+              >
+                <Download className="h-4 w-4 text-[#F97316]" />
+                <span>
+                  {language === "mr"
+                    ? "Android अ‍ॅप डाउनलोड करा (.apk)"
+                    : "Download Android App (.apk)"}
+                </span>
+              </a>
+            </div>
             <div className="flex items-center gap-1.5 text-xs text-slate-400">
               <span>Made with</span>
               <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />

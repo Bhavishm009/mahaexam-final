@@ -101,6 +101,8 @@ export default function NotificationCenter() {
         type="button"
         onClick={() => setOpen((x) => !x)}
         className="shadow-xs relative flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 sm:px-3 sm:py-2 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        aria-label={isMr ? "सूचना केंद्र" : "Notification Center"}
+        aria-expanded={open}
         title={isMr ? "सूचना केंद्र" : "Notification Center"}
       >
         <Bell className="h-4 w-4 text-slate-600 dark:text-slate-400" />
@@ -124,7 +126,7 @@ export default function NotificationCenter() {
             {/* Popover Header */}
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80">
               <div className="flex items-center gap-2">
-                <div className="grid h-7 w-7 place-items-center rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-400/10 dark:text-blue-400">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-600/10 text-blue-600 dark:bg-blue-400/10 dark:text-blue-400">
                   <Bell className="h-4 w-4" />
                 </div>
                 <div>
@@ -167,7 +169,7 @@ export default function NotificationCenter() {
             <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto sm:max-h-96 dark:divide-slate-800">
               {items.length === 0 ? (
                 <div className="p-8 text-center">
-                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">
+                  <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800">
                     <Sparkles className="h-6 w-6 text-slate-300" />
                   </div>
                   <p className="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">

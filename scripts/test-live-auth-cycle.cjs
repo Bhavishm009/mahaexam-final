@@ -14,12 +14,18 @@ async function main() {
   console.log("  Response:", JSON.stringify(initMeData));
   console.log("  Cache-Control:", initMe.headers.get("cache-control"));
 
-  // 2. Login with dedicated Test Student credentials (NEVER super admin)
-  console.log("\n[Step 2] Login with test.student@mahaexam.com...");
+  // 2. Login using TEST_AUTH_EMAIL / TEST_AUTH_PASSWORD from environment
+  const testEmail = process.env.TEST_AUTH_EMAIL;
+  const testPassword = process.env.TEST_AUTH_PASSWORD;
+  if (!testEmail || !testPassword) {
+    console.log("Skipping login steps: set TEST_AUTH_EMAIL and TEST_AUTH_PASSWORD env vars.");
+    return;
+  }
+  console.log(`\n[Step 2] Login with ${testEmail}...`);
   const loginRes = await fetch(`${BASE}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identifier: "test.student@mahaexam.com", password: "testPassword123" }),
+    body: JSON.stringify({ identifier: testEmail, password: testPassword }),
   });
   console.log("  Login Status:", loginRes.status);
   const loginData = await loginRes.json();

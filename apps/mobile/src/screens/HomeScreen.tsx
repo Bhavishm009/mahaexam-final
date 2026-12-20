@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ArrowRight,
@@ -63,6 +63,7 @@ export function HomeScreen() {
     jobs,
     examsLoading,
     attemptStarting,
+    startingExamId,
     updateManifest,
     can,
     refreshExams,
@@ -71,7 +72,7 @@ export function HomeScreen() {
     setActiveTab,
   } = useApp();
 
-  const firstName = user?.name?.split(" ")[0] || "Aspirant";
+  const firstName = user?.name?.split(" ")[0] || (isMarathi ? "विद्यार्थी मित्र" : "Aspirant");
   const avgScore = results.length
     ? Math.round(results.reduce((s, r) => s + (r.percentage || 0), 0) / results.length)
     : 0;
@@ -79,7 +80,7 @@ export function HomeScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 16 }}
       refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
     >
       {/* Auto-Update Alert Card */}
@@ -309,7 +310,7 @@ export function HomeScreen() {
             <ExamRowCard
               exam={exam}
               canAttempt={canAttempt}
-              starting={attemptStarting}
+              starting={attemptStarting && startingExamId === exam.id}
               onStart={() => startExam(exam.id)}
             />
           </AnimatedStagger>
@@ -364,10 +365,16 @@ export function ExamRowCard({
   starting: boolean;
   onStart: () => void;
 }) {
-  const { palette, isMarathi } = useApp();
+  const { palette, isMarathi, isLoggedIn, openAuthPrompt } = useApp();
 
   return (
-    <ClayCard onPress={canAttempt && !starting ? onStart : undefined}>
+    <ClayCard
+      onPress={
+        !starting && (canAttempt || !isLoggedIn)
+          ? () => (isLoggedIn ? onStart() : openAuthPrompt(exam.id))
+          : undefined
+      }
+    >
       <View
         style={{
           flexDirection: "row",
@@ -423,28 +430,44 @@ export function ExamRowCard({
         </View>
 
         <Pressable
-          disabled={!canAttempt || starting}
-          onPress={onStart}
+          disabled={(!canAttempt && isLoggedIn) || starting}
+          onPress={() => (isLoggedIn ? onStart() : openAuthPrompt(exam.id))}
           style={{
-            backgroundColor: canAttempt ? palette.primary : palette.muted,
+            backgroundColor: canAttempt || !isLoggedIn ? palette.primary : palette.muted,
             paddingHorizontal: 14,
             paddingVertical: 9,
             borderRadius: 13,
             flexDirection: "row",
             alignItems: "center",
-            gap: 5,
+            gap: 6,
           }}
         >
+          {starting ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
           <Text
             style={{
-              color: canAttempt ? "#FFFFFF" : palette.mutedForeground,
+              color: canAttempt || !isLoggedIn ? "#FFFFFF" : palette.mutedForeground,
               fontWeight: "800",
               fontSize: 13,
             }}
           >
-            {isMarathi ? "सोडवा" : "Attempt"}
+            {starting
+              ? isMarathi
+                ? "सुरू..."
+                : "Loading..."
+              : !isLoggedIn
+                ? isMarathi
+                  ? "लॉगिन करून सोडवा"
+                  : "Sign in to attempt"
+                : isMarathi
+                  ? "सोडवा"
+                  : "Attempt"}
           </Text>
-          <ArrowRight size={15} color={canAttempt ? "#FFFFFF" : palette.mutedForeground} />
+          {!starting ? (
+            <ArrowRight
+              size={15}
+              color={canAttempt || !isLoggedIn ? "#FFFFFF" : palette.mutedForeground}
+            />
+          ) : null}
         </Pressable>
       </View>
     </ClayCard>

@@ -1,18 +1,12 @@
-import React, { useEffect } from "react";
-import { BackHandler, Image, Pressable, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { BackHandler, Pressable, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import {
-  ArrowLeft,
-  Bell,
-  BookOpen,
-  Briefcase,
-  ClipboardList,
-  Home,
-  ShieldCheck,
-  User,
-} from "lucide-react-native";
+import { ArrowLeft, Bell, BookOpen, ClipboardList, Home, Menu, User } from "lucide-react-native";
 import { AppProvider, useApp } from "./src/context/AppContext";
+import { AppDrawer, type DrawerDestination } from "./src/components/AppDrawer";
+import { UpdatesScreen } from "./src/screens/UpdatesScreen";
+import { AppHeader, BrandMark } from "./src/components/AppHeader";
 import { AnimatedTabBar, type TabDef } from "./src/components/ClayUI";
 import { AuthScreen, SplashScreen } from "./src/screens/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -23,12 +17,11 @@ import { JobsAndBlogsScreen, NotificationsScreen } from "./src/screens/JobsAndAl
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { AdminScreen } from "./src/screens/AdminScreen";
 
-const BRAND_ICON = require("./assets/icon.png");
-
 function MainShell() {
   const {
     booting,
-    isLoggedIn,
+    authModalOpen,
+    closeAuthPrompt,
     activeAttempt,
     activeTab,
     setActiveTab,
@@ -38,10 +31,30 @@ function MainShell() {
     isMarathi,
   } = useApp();
 
-  // Respect Android hardware Back button across sub-views and tabs
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [contentSection, setContentSection] = useState<"jobs" | "blogs">("jobs");
+
+  function navigateFromDrawer(destination: DrawerDestination) {
+    setDrawerOpen(false);
+    if (destination === "jobs" || destination === "blogs") {
+      setContentSection(destination);
+      setActiveTab("jobs");
+    } else {
+      setActiveTab(destination);
+    }
+  }
+
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (!isLoggedIn || activeAttempt) return false;
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        return true;
+      }
+      if (authModalOpen) {
+        closeAuthPrompt();
+        return true;
+      }
+      if (activeAttempt) return false;
       if (activeTab !== "home") {
         setActiveTab("home");
         return true;
@@ -49,22 +62,13 @@ function MainShell() {
       return false;
     });
     return () => sub.remove();
-  }, [isLoggedIn, activeAttempt, activeTab, setActiveTab]);
+  }, [drawerOpen, authModalOpen, closeAuthPrompt, activeAttempt, activeTab, setActiveTab]);
 
   if (booting) {
     return (
       <>
         <StatusBar style="light" />
         <SplashScreen />
-      </>
-    );
-  }
-
-  if (!isLoggedIn) {
-    return (
-      <>
-        <StatusBar style={palette.isDark ? "light" : "dark"} />
-        <AuthScreen />
       </>
     );
   }
@@ -106,37 +110,59 @@ function MainShell() {
     },
   ];
 
-  const isSubView = activeTab === "jobs" || activeTab === "notifications" || activeTab === "admin";
+  if (authModalOpen) {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.background }}>
+        <StatusBar style={palette.isDark ? "light" : "dark"} />
+        <AuthScreen onClose={closeAuthPrompt} />
+        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
+          <AnimatedTabBar
+            tabs={tabs}
+            activeTab={
+              activeTab === "jobs" ||
+              activeTab === "notifications" ||
+              activeTab === "admin" ||
+              activeTab === "updates"
+                ? "home"
+                : activeTab
+            }
+            onSelect={(tab) => {
+              closeAuthPrompt();
+              setActiveTab(tab);
+            }}
+          />
+        </SafeAreaView>
+      </View>
+    );
+  }
+
+  const isSubView =
+    activeTab === "jobs" ||
+    activeTab === "notifications" ||
+    activeTab === "admin" ||
+    activeTab === "updates";
   const subTitle =
-    activeTab === "jobs"
+    activeTab === "updates"
       ? isMarathi
-        ? "भरती जाहिराती व लेख"
-        : "Job Alerts & Guides"
-      : activeTab === "notifications"
+        ? "अ‍ॅप अपडेट्स"
+        : "App updates"
+      : activeTab === "jobs"
         ? isMarathi
-          ? "सूचना (Notifications)"
-          : "Notifications"
-        : isMarathi
-          ? "अ‍ॅडमिन कन्सोल"
-          : "Admin Console";
+          ? "भरती जाहिराती व लेख"
+          : "Job Alerts & Guides"
+        : activeTab === "notifications"
+          ? isMarathi
+            ? "सूचना (Notifications)"
+            : "Notifications"
+          : isMarathi
+            ? "अ‍ॅडमिन कन्सोल"
+            : "Admin Console";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }} edges={["top"]}>
       <StatusBar style={palette.isDark ? "light" : "dark"} />
 
-      {/* Crisp Top AppBar */}
-      <View
-        style={{
-          height: 56,
-          paddingHorizontal: 16,
-          backgroundColor: palette.surface,
-          borderBottomWidth: 1,
-          borderColor: palette.border,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}
-      >
+      <AppHeader>
         {isSubView ? (
           <Pressable
             onPress={() => setActiveTab("home")}
@@ -155,55 +181,16 @@ function MainShell() {
             </Text>
           </Pressable>
         ) : (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Image
-              source={BRAND_ICON}
-              style={{ width: 32, height: 32, borderRadius: 9 }}
-              resizeMode="cover"
-            />
-            <Text style={{ fontSize: 18, fontWeight: "800", color: palette.foreground }}>
-              Maha<Text style={{ color: palette.secondary }}>Exam</Text>
-            </Text>
-          </View>
+          <BrandMark />
         )}
 
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          {user?.role === "SUPER_ADMIN" ? (
-            <Pressable
-              onPress={() => setActiveTab(activeTab === "admin" ? "home" : "admin")}
-              accessibilityLabel="Admin Console"
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                backgroundColor: activeTab === "admin" ? palette.secondaryContainer : "transparent",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ShieldCheck
-                size={21}
-                color={activeTab === "admin" ? palette.secondary : palette.mutedForeground}
-              />
-            </Pressable>
-          ) : null}
-
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           <Pressable
-            onPress={() => setActiveTab(activeTab === "jobs" ? "home" : "jobs")}
-            accessibilityLabel="Job Alerts and Guides"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 12,
-              backgroundColor: activeTab === "jobs" ? palette.primaryContainer : "transparent",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+            onPress={() => setDrawerOpen(true)}
+            accessibilityLabel="Open menu"
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
           >
-            <Briefcase
-              size={20}
-              color={activeTab === "jobs" ? palette.primary : palette.mutedForeground}
-            />
+            <Menu size={22} color={palette.foreground} />
           </Pressable>
 
           <Pressable
@@ -246,25 +233,42 @@ function MainShell() {
             ) : null}
           </Pressable>
         </View>
-      </View>
+      </AppHeader>
 
       <View style={{ flex: 1 }}>
         {activeTab === "home" && <HomeScreen />}
         {activeTab === "exams" && <ExamsScreen />}
         {activeTab === "results" && <ResultsScreen />}
-        {activeTab === "jobs" && <JobsAndBlogsScreen />}
+        {activeTab === "jobs" && (
+          <JobsAndBlogsScreen key={contentSection} initialSegment={contentSection} />
+        )}
         {activeTab === "notifications" && <NotificationsScreen />}
         {activeTab === "profile" && <ProfileScreen />}
         {activeTab === "admin" && <AdminScreen />}
+        {activeTab === "updates" && <UpdatesScreen />}
       </View>
 
-      <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.surface }}>
+      <SafeAreaView
+        edges={["bottom"]}
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "transparent",
+        }}
+      >
         <AnimatedTabBar
           tabs={tabs}
           activeTab={isSubView ? "home" : activeTab}
           onSelect={setActiveTab}
         />
       </SafeAreaView>
+      <AppDrawer
+        visible={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        onNavigate={navigateFromDrawer}
+      />
     </SafeAreaView>
   );
 }

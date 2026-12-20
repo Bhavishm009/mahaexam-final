@@ -630,15 +630,7 @@ export async function runPYQDatabaseSeed(prismaClient) {
   // 1. Ensure primary super admin
   let admin = await prismaClient.user.findFirst({ where: { role: "SUPER_ADMIN" } });
   if (!admin) {
-    const passwordHash = await bcrypt.hash("demo123", 12);
-    admin = await prismaClient.user.create({
-      data: {
-        name: "MahaExam PYQ Administrator",
-        email: "pyq-admin@mahaexam.com",
-        passwordHash,
-        role: "SUPER_ADMIN",
-      },
-    });
+    throw new Error("SUPER_ADMIN account must exist before running PYQ seeder.");
   }
 
   // 2. Setup PYQ Subject

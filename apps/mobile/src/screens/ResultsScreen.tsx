@@ -6,6 +6,7 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardList,
+  LogIn,
   RefreshCw,
   XCircle,
 } from "lucide-react-native";
@@ -14,6 +15,7 @@ import {
   AnimatedLiveBadge,
   AnimatedStagger,
   CircularGauge,
+  ClayButton,
   ClayCard,
   ShimmerBox,
 } from "../components/ClayUI";
@@ -23,6 +25,8 @@ export function ResultsScreen() {
   const {
     palette,
     isMarathi,
+    isLoggedIn,
+    openAuthPrompt,
     results,
     analytics,
     resultsLoading,
@@ -33,10 +37,51 @@ export function ResultsScreen() {
     refreshResults,
   } = useApp();
 
+  if (!isLoggedIn) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 20 }}>
+        <ClayCard padding={22}>
+          <View style={{ alignItems: "center", gap: 10 }}>
+            <ClipboardList size={42} color={palette.primary} />
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: "800",
+                color: palette.foreground,
+                textAlign: "center",
+              }}
+            >
+              {isMarathi ? "तुमचे निकाल व विश्लेषण पहा" : "Sign In for Personal Results"}
+            </Text>
+            <Text
+              style={{
+                fontSize: 13,
+                color: palette.mutedForeground,
+                textAlign: "center",
+                lineHeight: 19,
+              }}
+            >
+              {isMarathi
+                ? "सोडवलेल्या परीक्षांची उत्तरतालिका आणि विषयवार अचूकता पाहण्यासाठी लॉगिन करा."
+                : "Sign in to view your evaluated exam scorecards and explanations."}
+            </Text>
+            <ClayButton
+              title={isMarathi ? "लॉगिन / नोंदणी करा" : "Sign In / Create Account"}
+              icon={<LogIn size={18} color="#FFFFFF" />}
+              color={palette.secondary}
+              onPress={() => openAuthPrompt()}
+              style={{ marginTop: 6, width: "100%" }}
+            />
+          </View>
+        </ClayCard>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
         refreshControl={<RefreshControl refreshing={resultsLoading} onRefresh={refreshResults} />}
       >
         <View

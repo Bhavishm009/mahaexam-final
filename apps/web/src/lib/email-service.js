@@ -366,7 +366,7 @@ export async function sendRecoveryAlertEmail({
   adminName = "Super Admin",
   downtimeStartedAt,
   restoredAt,
-  host = "exam-kids.i.aivencloud.com",
+  host = "db.primary.local",
 }) {
   const from =
     process.env.SMTP_FROM || '"MahaExam Security & Infrastructure" <noreply@mahaexam.org.in>';

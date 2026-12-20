@@ -1,15 +1,15 @@
-import React from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import React, { useState } from "react";
+import * as ImagePicker from "expo-image-picker";
+import { api } from "../services/api";
+import { Alert, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import {
   Briefcase,
-  Download,
-  Languages,
+  Camera,
+  Pencil,
+  LogIn,
   LogOut,
-  Moon,
   RefreshCw,
   ShieldCheck,
-  Sliders,
-  Sun,
 } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { ClayButton, ClayCard } from "../components/ClayUI";
@@ -19,83 +19,267 @@ export function ProfileScreen() {
   const {
     palette,
     isMarathi,
-    language,
-    setLanguage,
-    themeMode,
-    setThemeMode,
-    reducedMotion,
-    setReducedMotion,
     user,
-    installedVersion,
-    updateManifest,
-    checkingUpdate,
-    downloadProgress,
-    updateError,
-    checkForUpdates,
-    installAppUpdate,
+    token,
+    updateStudentProfile,
+    openAuthPrompt,
     setActiveTab,
     logout,
   } = useApp();
+
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+
+  async function pickPhoto() {
+    if (!token || busy) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
+      Alert.alert(
+        isMarathi ? "फोटो खूप मोठा आहे" : "Photo too large",
+        "Choose a photo under 5 MB.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const url = await api.uploadProfilePhoto(token, asset);
+      await updateStudentProfile({ profilePhoto: url });
+    } catch (error) {
+      Alert.alert(isMarathi ? "फोटो अपडेट अयशस्वी" : "Photo update failed", String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveInfo() {
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      await updateStudentProfile({ name: name.trim(), phone: phone.trim() });
+      setEditing(false);
+    } catch (error) {
+      Alert.alert(isMarathi ? "अपडेट अयशस्वी" : "Update failed", String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const isSuperAdmin = user?.role === "SUPER_ADMIN";
   const isStaff =
     user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "TEACHER";
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}>
-      {/* Clean User Card */}
-      <ClayCard>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 18,
-              backgroundColor: palette.primary,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "800" }}>
-              {(user?.name || "U")[0].toUpperCase()}
-            </Text>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}>
+      {/* Clean User Card or Guest Sign-In Card */}
+      {user ? (
+        <ClayCard>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <Pressable
+              disabled={busy || user.role !== "STUDENT"}
+              onPress={() => {
+                pickPhoto().catch((error) => Alert.alert("Photo picker", String(error)));
+              }}
+              accessibilityLabel={isMarathi ? "प्रोफाइल फोटो बदला" : "Change profile photo"}
+              style={{ width: 64, height: 64, alignItems: "center", justifyContent: "center" }}
+            >
+              {user.profilePhoto ? (
+                <Image
+                  source={{ uri: user.profilePhoto }}
+                  style={{ width: 60, height: 60, borderRadius: 30 }}
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 60,
+                    height: 60,
+                    borderRadius: 30,
+                    backgroundColor: palette.primary,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text style={{ color: palette.onPrimary, fontSize: 23, fontWeight: "800" }}>
+                    {(user.name || "U")[0].toUpperCase()}
+                  </Text>
+                </View>
+              )}
+              {user.role === "STUDENT" ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    bottom: 0,
+                    backgroundColor: palette.secondary,
+                    borderRadius: 12,
+                    padding: 4,
+                  }}
+                >
+                  <Camera size={13} color="#FFFFFF" />
+                </View>
+              ) : null}
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 18, fontWeight: "800", color: palette.foreground }}>
+                {user.name || "Candidate"}
+              </Text>
+              <Text style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 2 }}>
+                {user.email || user.phone || "MahaExam Account"}
+              </Text>
+              {isStaff ? (
+                <View
+                  style={{
+                    alignSelf: "flex-start",
+                    marginTop: 6,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    borderRadius: RADIUS.pill,
+                    backgroundColor: palette.secondaryContainer,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: "700", color: palette.secondary }}>
+                    {user.role === "SUPER_ADMIN" ? "Super Admin" : user.role}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: "800", color: palette.foreground }}>
-              {user?.name || "Candidate"}
-            </Text>
-            <Text style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 2 }}>
-              {user?.email || user?.phone || "MahaExam Account"}
-            </Text>
-            {isStaff ? (
-              <View
-                style={{
-                  alignSelf: "flex-start",
-                  marginTop: 6,
-                  paddingHorizontal: 10,
-                  paddingVertical: 3,
-                  borderRadius: RADIUS.pill,
-                  backgroundColor: palette.secondaryContainer,
+
+          {user.role === "STUDENT" ? (
+            <>
+              <ClayButton
+                title={isMarathi ? "प्रोफाइल संपादित करा" : "Edit profile"}
+                icon={<Pencil size={17} color="#FFFFFF" />}
+                onPress={() => {
+                  setName(user.name);
+                  setPhone(user.phone || "");
+                  setEditing(true);
+                }}
+                style={{ marginTop: 14 }}
+              />
+              <Modal
+                visible={editing}
+                transparent
+                animationType="fade"
+                onRequestClose={() => {
+                  if (!busy) setEditing(false);
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: "700", color: palette.secondary }}>
-                  {user?.role === "SUPER_ADMIN" ? "Super Admin" : user?.role}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
+                <View
+                  style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    padding: 24,
+                    backgroundColor: "rgba(0,0,0,0.45)",
+                  }}
+                >
+                  <ClayCard>
+                    <Text
+                      style={{
+                        color: palette.foreground,
+                        fontSize: 19,
+                        fontWeight: "800",
+                        marginBottom: 12,
+                      }}
+                    >
+                      {isMarathi ? "प्रोफाइल संपादित करा" : "Edit profile"}
+                    </Text>
+                    {[
+                      {
+                        label: isMarathi ? "पूर्ण नाव" : "Full name",
+                        value: name,
+                        change: setName,
+                      },
+                      {
+                        label: isMarathi ? "मोबाईल" : "Mobile number",
+                        value: phone,
+                        change: setPhone,
+                      },
+                    ].map((field) => (
+                      <View key={field.label} style={{ marginBottom: 12 }}>
+                        <Text
+                          style={{
+                            color: palette.mutedForeground,
+                            fontWeight: "700",
+                            marginBottom: 4,
+                          }}
+                        >
+                          {field.label}
+                        </Text>
+                        <TextInput
+                          value={field.value}
+                          onChangeText={field.change}
+                          style={{
+                            color: palette.foreground,
+                            backgroundColor: palette.background,
+                            borderColor: palette.border,
+                            borderWidth: 1,
+                            borderRadius: 12,
+                            padding: 12,
+                          }}
+                        />
+                      </View>
+                    ))}
+                    <ClayButton
+                      title={isMarathi ? "जतन करा" : "Save"}
+                      onPress={saveInfo}
+                      loading={busy}
+                      disabled={!name.trim()}
+                    />
+                    <Pressable
+                      onPress={() => setEditing(false)}
+                      disabled={busy}
+                      style={{ padding: 12, alignItems: "center" }}
+                    >
+                      <Text style={{ color: palette.primary, fontWeight: "700" }}>
+                        {isMarathi ? "रद्द करा" : "Cancel"}
+                      </Text>
+                    </Pressable>
+                  </ClayCard>
+                </View>
+              </Modal>
+            </>
+          ) : null}
 
-        {isSuperAdmin ? (
+          {isSuperAdmin ? (
+            <ClayButton
+              title={isMarathi ? "अ‍ॅडमिन कन्सोल उघडा" : "Open Admin Console"}
+              icon={<ShieldCheck size={18} color="#FFFFFF" />}
+              color={palette.secondary}
+              onPress={() => setActiveTab("admin")}
+              style={{ marginTop: 14 }}
+            />
+          ) : null}
+        </ClayCard>
+      ) : (
+        <ClayCard>
+          <Text style={{ fontSize: 18, fontWeight: "800", color: palette.foreground }}>
+            {isMarathi ? "तुमच्या खात्यात प्रवेश करा" : "Sign In to MahaExam"}
+          </Text>
+          <Text
+            style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 4, lineHeight: 19 }}
+          >
+            {isMarathi
+              ? "परीक्षा सोडवण्यासाठी, प्रगती जतन करण्यासाठी आणि निकाल पाहण्यासाठी लॉगिन करा."
+              : "Sign in or create a free account to attempt exams and save your scorecards."}
+          </Text>
           <ClayButton
-            title={isMarathi ? "अ‍ॅडमिन कन्सोल उघडा" : "Open Admin Console"}
-            icon={<ShieldCheck size={18} color="#FFFFFF" />}
+            title={isMarathi ? "लॉगिन / नोंदणी करा" : "Sign In / Create Account"}
+            icon={<LogIn size={18} color="#FFFFFF" />}
             color={palette.secondary}
-            onPress={() => setActiveTab("admin")}
+            onPress={() => openAuthPrompt()}
             style={{ marginTop: 14 }}
           />
-        ) : null}
-      </ClayCard>
+        </ClayCard>
+      )}
 
       {/* Quick Shortcut to Govt Jobs & Guides */}
       <ClayCard onPress={() => setActiveTab("jobs")}>
@@ -125,219 +309,14 @@ export function ProfileScreen() {
         </View>
       </ClayCard>
 
-      {/* Preferences: Language, Theme, Motion */}
-      <ClayCard>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          <Sliders size={19} color={palette.primary} />
-          <Text style={{ fontSize: 16, fontWeight: "800", color: palette.foreground }}>
-            {isMarathi ? "अ‍ॅप सेटिंग्ज" : "App Preferences"}
-          </Text>
-        </View>
-
-        <Text
-          style={{ fontSize: 13, fontWeight: "700", color: palette.foreground, marginBottom: 8 }}
-        >
-          {isMarathi ? "भाषा (Language)" : "Language"}
-        </Text>
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
-          {[
-            { code: "mr" as const, label: "मराठी" },
-            { code: "en" as const, label: "English" },
-          ].map((l) => {
-            const active = language === l.code;
-            return (
-              <Pressable
-                key={l.code}
-                onPress={() => setLanguage(l.code)}
-                style={{
-                  flex: 1,
-                  minHeight: 44,
-                  borderRadius: 12,
-                  backgroundColor: active ? palette.primary : palette.muted,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
-              >
-                <Languages size={16} color={active ? "#fff" : palette.foreground} />
-                <Text
-                  style={{
-                    fontWeight: "700",
-                    fontSize: 13,
-                    color: active ? "#fff" : palette.foreground,
-                  }}
-                >
-                  {l.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text
-          style={{ fontSize: 13, fontWeight: "700", color: palette.foreground, marginBottom: 8 }}
-        >
-          {isMarathi ? "थीम (Theme)" : "Theme"}
-        </Text>
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 14 }}>
-          {[
-            {
-              mode: "LIGHT" as const,
-              label: "Light",
-              icon: <Sun size={15} color={themeMode === "LIGHT" ? "#fff" : palette.foreground} />,
-            },
-            {
-              mode: "DARK" as const,
-              label: "Dark",
-              icon: <Moon size={15} color={themeMode === "DARK" ? "#fff" : palette.foreground} />,
-            },
-            { mode: "SYSTEM" as const, label: "Auto", icon: null },
-          ].map((t) => {
-            const active = themeMode === t.mode;
-            return (
-              <Pressable
-                key={t.mode}
-                onPress={() => setThemeMode(t.mode)}
-                style={{
-                  flex: 1,
-                  minHeight: 44,
-                  borderRadius: 12,
-                  backgroundColor: active ? palette.primary : palette.muted,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 5,
-                }}
-              >
-                {t.icon}
-                <Text
-                  style={{
-                    fontWeight: "700",
-                    fontSize: 13,
-                    color: active ? "#fff" : palette.foreground,
-                  }}
-                >
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            paddingTop: 4,
-          }}
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: palette.foreground }}>
-              {isMarathi ? "कमी अ‍ॅनिमेशन (Reduced Motion)" : "Reduced Motion"}
-            </Text>
-            <Text style={{ fontSize: 12, color: palette.mutedForeground }}>
-              {isMarathi ? "अतिरिक्त हालचाल मर्यादित करा" : "Minimize interface transitions"}
-            </Text>
-          </View>
-          <Switch value={reducedMotion} onValueChange={setReducedMotion} />
-        </View>
-      </ClayCard>
-
-      {/* Clean App Updates Card */}
-      <ClayCard>
-        <View
-          style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Download size={19} color={palette.primary} />
-            <Text style={{ fontSize: 16, fontWeight: "800", color: palette.foreground }}>
-              {isMarathi ? "अ‍ॅप अपडेट्स" : "App Updates"}
-            </Text>
-          </View>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: palette.mutedForeground }}>
-            v{installedVersion.versionName}
-          </Text>
-        </View>
-
-        <Text
-          style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 6, lineHeight: 19 }}
-        >
-          {updateManifest?.updateAvailable
-            ? isMarathi
-              ? updateManifest.releaseNotesMr || updateManifest.releaseNotes
-              : updateManifest.releaseNotes
-            : isMarathi
-              ? "तुम्ही MahaExam ची नवीनतम आवृत्ती वापरत आहात."
-              : "You are on the latest release of MahaExam."}
-        </Text>
-
-        {updateError ? (
-          <Text style={{ fontSize: 12, color: palette.danger, marginTop: 6, fontWeight: "700" }}>
-            {updateError}
-          </Text>
-        ) : null}
-
-        {downloadProgress !== null ? (
-          <View style={{ marginTop: 12, gap: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: "700", color: palette.primary }}>
-              {isMarathi
-                ? `डाउनलोड होत आहे: ${downloadProgress}%`
-                : `Downloading: ${downloadProgress}%`}
-            </Text>
-            <View
-              style={{
-                height: 8,
-                backgroundColor: palette.muted,
-                borderRadius: 999,
-                overflow: "hidden",
-              }}
-            >
-              <View
-                style={{
-                  width: `${downloadProgress}%`,
-                  height: "100%",
-                  backgroundColor: palette.primary,
-                }}
-              />
-            </View>
-          </View>
-        ) : (
-          <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-            <ClayButton
-              title={
-                checkingUpdate
-                  ? isMarathi
-                    ? "तपासत आहे..."
-                    : "Checking..."
-                  : isMarathi
-                    ? "अपडेट तपासा"
-                    : "Check Updates"
-              }
-              icon={<RefreshCw size={16} color="#FFFFFF" />}
-              disabled={checkingUpdate}
-              onPress={() => checkForUpdates(false)}
-              style={{ flex: 1 }}
-            />
-            {updateManifest?.updateAvailable ? (
-              <ClayButton
-                title={isMarathi ? "अपडेट करा" : "Install Update"}
-                color={palette.secondary}
-                onPress={installAppUpdate}
-                style={{ flex: 1 }}
-              />
-            ) : null}
-          </View>
-        )}
-      </ClayCard>
-
-      <ClayButton
-        title={isMarathi ? "लॉगआउट करा (Sign Out)" : "Sign Out"}
-        icon={<LogOut size={18} color="#FFFFFF" />}
-        color={palette.danger}
-        onPress={logout}
-      />
+      {user ? (
+        <ClayButton
+          title={isMarathi ? "लॉगआउट करा (Sign Out)" : "Sign Out"}
+          icon={<LogOut size={18} color="#FFFFFF" />}
+          color={palette.danger}
+          onPress={logout}
+        />
+      ) : null}
     </ScrollView>
   );
 }
