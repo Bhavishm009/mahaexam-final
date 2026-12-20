@@ -67,6 +67,16 @@ export async function savePasskeyCredential(userId, credentialData) {
     throw new Error("Invalid passkey payload: missing credential ID");
   }
 
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, status: true },
+  });
+  if (!user || user.status !== "ACTIVE") {
+    const err = new Error("Session expired or account not found. Please sign in again.");
+    err.status = 401;
+    throw err;
+  }
+
   const publicKey = response?.publicKey || Buffer.from(rawId || id).toString("base64");
 
   const credential = await prisma.passkeyCredential.upsert({

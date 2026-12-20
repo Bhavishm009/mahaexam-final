@@ -1,14 +1,14 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 20,
-  "latestVersionName": "1.6.0",
+  "latestVersionCode": 21,
+  "latestVersionName": "1.6.1",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "MahaExam 1.6.0: Fingerprint/Biometric Passkey sign-in, App Lock, Forgot Password OTP reset & Razorpay checkout.",
-  "releaseNotesMr": "MahaExam 1.6.0: फिंगरप्रिंट/बायोमेट्रिक पासकी लॉगिन, अ‍ॅप लॉक, पासवर्ड रिसेट आणि Razorpay पेमेंट.",
-  "fileSizeBytes": 35157922,
-  "publishedAt": "2026-12-20T14:59:34.770Z",
-  "mobileSourceHash": "e1599b86bb84f578118026e2c024ce97c698ce614e675c38aa28b9003b446b76",
-  "apkSha256": "cd0a5addfd7a07b93e13ae9ba8f2a25c0cdc6cd6f58080c1daad1beb8e2d09c0"
+  "releaseNotes": "MahaExam 1.6.1: Fix stale-session Passkey registration handling, Fingerprint Login & App Lock.",
+  "releaseNotesMr": "MahaExam 1.6.1: जुन्या सत्रातील पासकी त्रुटी दुरुस्त, फिंगरप्रिंट लॉगिन आणि अ‍ॅप लॉक.",
+  "fileSizeBytes": 35158782,
+  "publishedAt": "2026-12-20T15:16:55.605Z",
+  "mobileSourceHash": "cd7552260419e47733d9733a6f948652db8815115916bb7205e7988a1ad0600b",
+  "apkSha256": "3c983afd3e507545777c6d797177fab4836e6db66b714c33b6e830fdc3a0ab66"
 }

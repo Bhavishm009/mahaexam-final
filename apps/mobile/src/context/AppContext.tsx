@@ -461,7 +461,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             await storage.saveSession(session.token, live.user, live.permissions);
           }
         } catch (err: any) {
-          if (err?.message?.includes("401") || err?.message?.includes("403")) {
+          const st = Number(err?.status || 0);
+          if (
+            st === 401 ||
+            st === 403 ||
+            err?.message?.includes("401") ||
+            err?.message?.includes("403")
+          ) {
             await storage.clearSession();
             setToken(null);
             setUser(null);
@@ -1160,6 +1166,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setBiometricPasskeyEmail(user.email || user.phone || user.name);
             return true;
           } catch (err: any) {
+            const st = Number(err?.status || 0);
+            if (st === 401 || st === 403) {
+              await storage.clearSession();
+              setToken(null);
+              setUser(null);
+              setPermissions([]);
+              Alert.alert(
+                language === "mr" ? "सत्र कालबाह्य झाले" : "Session Expired",
+                language === "mr"
+                  ? "हे खाते कालबाह्य किंवा काढलेले आहे. कृपया सध्याच्या खात्यात पुन्हा लॉगिन करा."
+                  : "Your previous session is no longer active. Please sign in again.",
+              );
+              openAuthPrompt();
+              return false;
+            }
             Alert.alert(
               "Passkey Setup Failed",
               err?.message || "Unable to register biometric passkey.",

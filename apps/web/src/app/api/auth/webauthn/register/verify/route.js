@@ -17,6 +17,6 @@ export async function POST(request) {
       message: "Biometric / Fingerprint Sign-In registered successfully on this device!",
     });
   } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: err.message }, { status: err?.status || 500 });
   }
 }

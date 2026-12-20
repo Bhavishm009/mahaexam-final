@@ -21,6 +21,17 @@ export async function POST(request) {
       return NextResponse.json({ error: "Invalid biometric device key payload" }, { status: 400 });
     }
 
+    const user = await prisma.user.findUnique({
+      where: { id: session.sub },
+      select: { id: true, status: true },
+    });
+    if (!user || user.status !== "ACTIVE") {
+      return NextResponse.json(
+        { error: "Session expired or account not found. Please sign out and sign in again." },
+        { status: 401 },
+      );
+    }
+
     const publicKeyHash = crypto.createHash("sha256").update(deviceToken).digest("hex");
 
     const saved = await prisma.passkeyCredential.upsert({
