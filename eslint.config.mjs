@@ -5,11 +5,13 @@ const eslintConfig = [
   {
     ignores: [
       ".next/**",
+      "apps/web/.next/**",
       "node_modules/**",
       "out/**",
       "build/**",
       "coverage/**",
       "public/**",
+      "apps/web/public/**",
       "prisma/migrations/**",
       "scripts/**",
       "apps/mobile/**",
@@ -18,6 +20,11 @@ const eslintConfig = [
     ],
   },
   {
+    settings: {
+      next: {
+        rootDir: "apps/web/",
+      },
+    },
     languageOptions: {
       parserOptions: {
         ecmaFeatures: {

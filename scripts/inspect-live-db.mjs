@@ -1,4 +1,4 @@
-import { prisma, getFailoverStatus } from "../src/lib/db.js";
+import { prisma, getFailoverStatus } from "../apps/web/src/lib/db.js";
 
 async function main() {
   console.log("--------------------------------------------------");

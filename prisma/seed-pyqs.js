@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { runPYQDatabaseSeed } from "../src/lib/pyq-seeder.js";
+import { runPYQDatabaseSeed } from "../apps/web/src/lib/pyq-seeder.js";
 
 const prisma = new PrismaClient();
 

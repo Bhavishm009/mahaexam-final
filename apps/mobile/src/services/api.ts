@@ -61,6 +61,13 @@ export const api = {
     });
   },
 
+  verifyMfa(mfaTicket: string, code: string) {
+    return request<AuthResponse>("/api/auth/mfa/verify-login", {
+      method: "POST",
+      body: { mfaTicket, code: code.trim() },
+    });
+  },
+
   register(payload: {
     name: string;
     email: string;

@@ -2,7 +2,7 @@ const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 async function main() {
-  const { runCompleteDatabaseSeed } = await import("../src/lib/seed-service.js");
+  const { runCompleteDatabaseSeed } = await import("../apps/web/src/lib/seed-service.js");
   await runCompleteDatabaseSeed(prisma);
 }
 

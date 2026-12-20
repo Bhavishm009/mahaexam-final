@@ -15,6 +15,7 @@ export interface AuthResponse {
   success: boolean;
   token?: string;
   mfaRequired?: boolean;
+  mfaTicket?: string;
   user?: UserDto;
   error?: string;
 }

@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { runCompleteDatabaseSeed } from "../src/lib/seed-service.js";
+import { runCompleteDatabaseSeed } from "../apps/web/src/lib/seed-service.js";
 
 const prisma = new PrismaClient();
 

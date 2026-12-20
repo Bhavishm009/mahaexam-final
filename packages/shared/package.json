@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./rbac": "./src/rbac.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./theme": "./src/theme.ts"
   }
 }

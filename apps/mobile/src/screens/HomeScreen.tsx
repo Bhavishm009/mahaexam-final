@@ -111,16 +111,16 @@ export function HomeScreen() {
       {/* Hero Gradient Banner */}
       <AnimatedStagger index={0}>
         <LinearGradient
-          colors={["#4F46E5", "#3730A3"]}
+          colors={["#1E3A8A", "#172554"]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{
-            borderRadius: RADIUS.xxl,
+            borderRadius: RADIUS.xl,
             padding: 20,
-            shadowColor: "#4F46E5",
-            shadowOpacity: 0.25,
-            shadowRadius: 14,
-            elevation: 8,
+            shadowColor: "#1E3A8A",
+            shadowOpacity: 0.16,
+            shadowRadius: 8,
+            elevation: 4,
           }}
         >
           <View
@@ -131,31 +131,34 @@ export function HomeScreen() {
             }}
           >
             <AnimatedLiveBadge label={`${exams.length} LIVE EXAMS`} color="#34D399" />
-            <View
-              style={{
-                backgroundColor: "rgba(255,255,255,0.18)",
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: RADIUS.pill,
-              }}
-            >
-              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>
-                {user?.role || "STUDENT"}
-              </Text>
-            </View>
+            {user?.role === "SUPER_ADMIN" ? (
+              <Pressable
+                onPress={() => setActiveTab("admin")}
+                style={{
+                  backgroundColor: "rgba(255,255,255,0.16)",
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: RADIUS.pill,
+                }}
+              >
+                <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700" }}>
+                  Admin Console
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
 
-          <Text style={{ fontSize: 24, fontWeight: "900", color: "#FFFFFF", marginTop: 14 }}>
-            {isMarathi ? `नमस्कार ${firstName},` : `Hello ${firstName},`}
+          <Text style={{ fontSize: 23, fontWeight: "800", color: "#FFFFFF", marginTop: 14 }}>
+            {isMarathi ? `नमस्कार ${firstName},` : `Welcome, ${firstName}`}
           </Text>
-          <Text style={{ fontSize: 14, color: "#E0E7FF", marginTop: 4, lineHeight: 20 }}>
+          <Text style={{ fontSize: 14, color: "#DBEAFE", marginTop: 4, lineHeight: 20 }}>
             {isMarathi
               ? "पोलीस भरती, MPSC, तलाठी, वनरक्षक आणि जिल्हा परिषद परीक्षांसाठी अस्सल प्रश्नसंच सोडवा."
               : "Attempt verified real-question CBT tests across Police Bharti, MPSC, Talathi & ZP."}
           </Text>
 
           <ClayButton
-            title={isMarathi ? "सराव परीक्षा सुरू करा" : "Explore All 24+ Exams"}
+            title={isMarathi ? "सराव परीक्षा सुरू करा" : `Explore ${exams.length} Live Exams`}
             icon={<Play size={18} color="#FFFFFF" />}
             color="#EA580C"
             onPress={() => setActiveTab("exams")}

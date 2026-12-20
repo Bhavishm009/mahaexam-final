@@ -1,5 +1,6 @@
 node_modules
 .next
+apps/web/.next
 out
 .git
 .env
@@ -11,4 +12,4 @@ apps/mobile/dist
 .agents
 scratch
 *.aab
-!public/downloads/mahaexam-latest.apk
+!apps/web/public/downloads/mahaexam-latest.apk

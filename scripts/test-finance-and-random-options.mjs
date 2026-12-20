@@ -1,5 +1,5 @@
-import { prisma } from "../src/lib/db.js";
-import { shuffleOptionsDeterministically } from "../src/lib/option-shuffler.js";
+import { prisma } from "../apps/web/src/lib/db.js";
+import { shuffleOptionsDeterministically } from "../apps/web/src/lib/option-shuffler.js";
 
 async function main() {
   console.log("=== 1. VERIFYING FINANCE STATS & REVENUE ===");

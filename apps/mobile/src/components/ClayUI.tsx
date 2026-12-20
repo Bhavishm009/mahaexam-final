@@ -1,21 +1,19 @@
 import React, { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
-  FadeInDown,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import Svg, { Circle } from "react-native-svg";
 import { Lock } from "lucide-react-native";
+import { MOTION_SPEC } from "@mahaexam/shared";
 import { useApp, type MainTab } from "../context/AppContext";
 import { RADIUS, SPACING } from "../theme/tokens";
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 export function ClayCard({
@@ -33,24 +31,18 @@ export function ClayCard({
   borderColor?: string;
   padding?: number;
 }) {
-  const { palette, reducedMotion } = useApp();
-  const scale = useSharedValue(1);
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
+  const { palette } = useApp();
   const cardStyle: ViewStyle = {
     backgroundColor: backgroundColor || palette.surface,
     borderColor: borderColor || palette.border,
-    borderWidth: 1.5,
-    borderRadius: RADIUS.xl,
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
     padding,
     shadowColor: palette.shadow,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: palette.isDark ? 0.25 : 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: palette.isDark ? 0.2 : 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   };
 
   if (!onPress) {
@@ -58,21 +50,20 @@ export function ClayCard({
   }
 
   return (
-    <AnimatedPressable
+    <Pressable
       onPress={() => {
         Haptics.selectionAsync().catch(() => {});
         onPress();
       }}
-      onPressIn={() => {
-        if (!reducedMotion) scale.value = withSpring(0.97, { damping: 14, stiffness: 260 });
-      }}
-      onPressOut={() => {
-        if (!reducedMotion) scale.value = withSpring(1, { damping: 12, stiffness: 220 });
-      }}
-      style={[cardStyle, animStyle, style]}
+      android_ripple={{ color: `${palette.primary}14` }}
+      style={({ pressed }) => [
+        cardStyle,
+        pressed ? { opacity: MOTION_SPEC.pressOpacity } : null,
+        style,
+      ]}
     >
       {children}
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
@@ -91,85 +82,60 @@ export function ClayButton({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { palette, reducedMotion } = useApp();
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const { palette } = useApp();
   const bg = disabled ? palette.muted : color || palette.primary;
 
   return (
-    <AnimatedPressable
+    <Pressable
       disabled={disabled}
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         onPress();
       }}
-      onPressIn={() => {
-        if (!reducedMotion && !disabled) scale.value = withSpring(0.96, { damping: 14 });
-      }}
-      onPressOut={() => {
-        if (!reducedMotion) scale.value = withSpring(1, { damping: 12 });
-      }}
-      style={[
+      android_ripple={{ color: "rgba(255,255,255,0.2)" }}
+      style={({ pressed }) => [
         {
-          minHeight: 50,
-          borderRadius: RADIUS.lg,
+          minHeight: 48,
+          borderRadius: RADIUS.md,
           backgroundColor: bg,
           paddingHorizontal: 18,
           paddingVertical: 12,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
-          shadowColor: bg,
-          shadowOffset: { width: 0, height: 5 },
-          shadowOpacity: disabled ? 0 : 0.25,
-          shadowRadius: 8,
-          elevation: disabled ? 0 : 4,
+          shadowColor: palette.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: disabled ? 0 : 0.12,
+          shadowRadius: 4,
+          elevation: disabled ? 0 : 2,
           gap: 8,
         },
-        animStyle,
+        pressed && !disabled ? { opacity: MOTION_SPEC.pressOpacity } : null,
         style,
       ]}
     >
       {icon}
       <Text
+        numberOfLines={1}
         style={{
           color: disabled ? palette.mutedForeground : "#FFFFFF",
           fontSize: 15,
-          fontWeight: "800",
+          fontWeight: "700",
         }}
       >
         {title}
       </Text>
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
-export function AnimatedStagger({ index, children }: { index: number; children: React.ReactNode }) {
-  const { reducedMotion } = useApp();
-  if (reducedMotion) return <>{children}</>;
-  return (
-    <Animated.View
-      entering={FadeInDown.delay(Math.min(index, 8) * 45)
-        .springify()
-        .damping(16)}
-    >
-      {children}
-    </Animated.View>
-  );
+export function AnimatedStagger({ children }: { index: number; children: React.ReactNode }) {
+  return <>{children}</>;
 }
 
 export function AnimatedLiveBadge({ label = "LIVE", color }: { label?: string; color?: string }) {
-  const { palette, reducedMotion } = useApp();
+  const { palette } = useApp();
   const c = color || palette.success;
-  const opacity = useSharedValue(1);
-
-  useEffect(() => {
-    if (!reducedMotion) {
-      opacity.value = withRepeat(withTiming(0.3, { duration: 850 }), -1, true);
-    }
-  }, [reducedMotion, opacity]);
-
-  const dotStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
 
   return (
     <View
@@ -179,16 +145,14 @@ export function AnimatedLiveBadge({ label = "LIVE", color }: { label?: string; c
         paddingHorizontal: 10,
         paddingVertical: 4,
         borderRadius: RADIUS.pill,
-        backgroundColor: `${c}20`,
+        backgroundColor: `${c}18`,
         borderWidth: 1,
-        borderColor: `${c}55`,
+        borderColor: `${c}40`,
         gap: 6,
       }}
     >
-      <Animated.View
-        style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: c }, dotStyle]}
-      />
-      <Text style={{ color: c, fontSize: 11, fontWeight: "800" }}>{label}</Text>
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c }} />
+      <Text style={{ color: c, fontSize: 11, fontWeight: "700" }}>{label}</Text>
     </View>
   );
 }
@@ -211,7 +175,7 @@ export function CircularGauge({
   const progress = useSharedValue(reducedMotion ? clamped : 0);
 
   useEffect(() => {
-    progress.value = reducedMotion ? clamped : withTiming(clamped, { duration: 950 });
+    progress.value = reducedMotion ? clamped : withTiming(clamped, { duration: 450 });
   }, [clamped, reducedMotion, progress]);
 
   const strokeColor =
@@ -245,10 +209,10 @@ export function CircularGauge({
         />
       </Svg>
       <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
-        <Text style={{ fontSize: 26, fontWeight: "900", color: palette.foreground }}>
+        <Text style={{ fontSize: 26, fontWeight: "800", color: palette.foreground }}>
           {scoreText}
         </Text>
-        <Text style={{ fontSize: 12, fontWeight: "700", color: palette.mutedForeground }}>
+        <Text style={{ fontSize: 12, fontWeight: "600", color: palette.mutedForeground }}>
           {subtitle}
         </Text>
       </View>
@@ -258,10 +222,10 @@ export function CircularGauge({
 
 export function ShimmerBox({ height = 96 }: { height?: number }) {
   const { palette, reducedMotion } = useApp();
-  const alpha = useSharedValue(0.45);
+  const alpha = useSharedValue(0.55);
   useEffect(() => {
     if (!reducedMotion) {
-      alpha.value = withRepeat(withTiming(0.9, { duration: 800 }), -1, true);
+      alpha.value = withRepeat(withTiming(0.85, { duration: 900 }), -1, true);
     }
   }, [alpha, reducedMotion]);
   const animStyle = useAnimatedStyle(() => ({ opacity: alpha.value }));
@@ -270,7 +234,7 @@ export function ShimmerBox({ height = 96 }: { height?: number }) {
       style={[
         {
           height,
-          borderRadius: RADIUS.xl,
+          borderRadius: RADIUS.lg,
           backgroundColor: palette.muted,
           borderWidth: 1,
           borderColor: palette.border,
@@ -288,7 +252,7 @@ export function PermissionGate({
   permission: string;
   children: React.ReactNode;
 }) {
-  const { can, user, palette, isMarathi } = useApp();
+  const { can, palette, isMarathi } = useApp();
   if (can(permission)) return <>{children}</>;
 
   return (
@@ -297,12 +261,12 @@ export function PermissionGate({
         <Lock size={22} color={palette.danger} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: palette.foreground, fontWeight: "800", fontSize: 15 }}>
-            {isMarathi ? "प्रवेश मर्यादित" : "Permission Required"}
+            {isMarathi ? "प्रवेश मर्यादित" : "Restricted Access"}
           </Text>
           <Text style={{ color: palette.mutedForeground, fontSize: 13, marginTop: 2 }}>
             {isMarathi
-              ? `तुमच्या भूमिकेसाठी (${user?.role || "STUDENT"}) '${permission}' परवानगी आवश्यक आहे.`
-              : `Your role (${user?.role || "STUDENT"}) lacks '${permission}' access.`}
+              ? "ही सुविधा फक्त अधिकृत प्रशासकांसाठी उपलब्ध आहे."
+              : "This section is restricted to authorized administrators."}
           </Text>
         </View>
       </View>
@@ -334,16 +298,16 @@ export function AnimatedTabBar({
       style={{
         flexDirection: "row",
         backgroundColor: palette.surface,
-        borderTopWidth: 1.5,
+        borderTopWidth: 1,
         borderColor: palette.border,
-        paddingTop: 8,
-        paddingBottom: 10,
-        paddingHorizontal: 6,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 10,
-        elevation: 12,
+        paddingTop: 6,
+        paddingBottom: 8,
+        paddingHorizontal: 10,
+        shadowColor: palette.shadow,
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: palette.isDark ? 0.25 : 0.05,
+        shadowRadius: 8,
+        elevation: 8,
       }}
     >
       {tabs.map((tab) => {
@@ -356,30 +320,36 @@ export function AnimatedTabBar({
               Haptics.selectionAsync().catch(() => {});
               onSelect(tab.key);
             }}
-            style={{
-              flex: 1,
-              minHeight: 50,
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 3,
-            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [
+              {
+                flex: 1,
+                minHeight: 54,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 4,
+                borderRadius: RADIUS.md,
+              },
+              pressed ? { opacity: 0.8 } : null,
+            ]}
           >
             <View
               style={{
-                paddingHorizontal: active ? 16 : 10,
+                paddingHorizontal: 18,
                 paddingVertical: 5,
                 borderRadius: RADIUS.pill,
                 backgroundColor: active ? palette.primaryContainer : "transparent",
                 position: "relative",
               }}
             >
-              {tab.icon(color, 20)}
+              {tab.icon(color, 21)}
               {tab.badge && tab.badge > 0 ? (
                 <View
                   style={{
                     position: "absolute",
                     top: -2,
-                    right: 2,
+                    right: 4,
                     minWidth: 16,
                     height: 16,
                     borderRadius: 8,
@@ -398,7 +368,7 @@ export function AnimatedTabBar({
             <Text
               numberOfLines={1}
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: active ? "800" : "600",
                 color,
               }}

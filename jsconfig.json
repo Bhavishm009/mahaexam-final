@@ -1,8 +1,0 @@
-{
-  "compilerOptions": {
-    "baseUrl": ".",
-    "skipLibCheck": true,
-    "paths": { "@/*": ["./src/*"] }
-  },
-  "exclude": ["node_modules", "apps", "packages", ".next"]
-}

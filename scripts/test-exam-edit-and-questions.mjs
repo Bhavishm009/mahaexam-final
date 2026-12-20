@@ -1,4 +1,4 @@
-import { prisma } from "../src/lib/db.js";
+import { prisma } from "../apps/web/src/lib/db.js";
 
 async function runTests() {
   console.log("=== 1. TEST: Creating Exam without Questions ===");

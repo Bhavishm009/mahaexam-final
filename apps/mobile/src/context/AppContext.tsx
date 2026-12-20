@@ -53,6 +53,10 @@ interface AppContextValue {
   isLoggedIn: boolean;
   authLoading: boolean;
   authError: string | null;
+  pendingMfaTicket: string | null;
+  clearAuthError: () => void;
+  cancelMfa: () => void;
+  verifyMfaCode: (code: string) => Promise<void>;
   user: UserDto | null;
   token: string | null;
   permissions: string[];
@@ -151,6 +155,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [booting, setBooting] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [pendingMfaTicket, setPendingMfaTicket] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserDto | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -423,6 +428,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [activeAttempt?.attemptId, activeAttempt?.isSubmitting, submitActiveExam]);
 
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+  const cancelMfa = useCallback(() => {
+    setPendingMfaTicket(null);
+    setAuthError(null);
+  }, []);
+
+  const finishAuthenticatedSession = async (sessionToken: string, sessionUser: UserDto) => {
+    const permResp = await api.fetchPermissions(sessionToken).catch(() => null);
+    const perms = permResp?.permissions || [];
+    await storage.saveSession(sessionToken, sessionUser, perms);
+    setPendingMfaTicket(null);
+    setToken(sessionToken);
+    setUser(sessionUser);
+    setPermissions(perms);
+    setActiveTab("home");
+  };
+
   const login = async (identifier: string, password: string) => {
     if (!identifier.trim() || !password) {
       setAuthError("Please enter email/phone and password.");
@@ -432,18 +454,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     try {
       const auth = await api.login(identifier, password);
-      if (!auth.token || !auth.user) {
-        throw new Error(auth.mfaRequired ? "MFA verification required." : "Invalid response");
+      if (auth.mfaRequired && auth.mfaTicket) {
+        setPendingMfaTicket(auth.mfaTicket);
+        setAuthLoading(false);
+        return;
       }
-      const permResp = await api.fetchPermissions(auth.token).catch(() => null);
-      const perms = permResp?.permissions || [];
-      await storage.saveSession(auth.token, auth.user, perms);
-      setToken(auth.token);
-      setUser(auth.user);
-      setPermissions(perms);
-      setActiveTab("home");
+      if (!auth.token || !auth.user) {
+        throw new Error(auth.error || "Invalid login response");
+      }
+      await finishAuthenticatedSession(auth.token, auth.user);
     } catch (err: any) {
       setAuthError(err?.message || "Unable to sign in.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const verifyMfaCode = async (code: string) => {
+    if (!pendingMfaTicket || !code.trim()) {
+      setAuthError("Please enter your 6-digit authenticator or backup code.");
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const auth = await api.verifyMfa(pendingMfaTicket, code);
+      if (!auth.token || !auth.user) {
+        throw new Error(auth.error || "MFA verification failed.");
+      }
+      await finishAuthenticatedSession(auth.token, auth.user);
+    } catch (err: any) {
+      setAuthError(err?.message || "Invalid verification code.");
     } finally {
       setAuthLoading(false);
     }
@@ -632,6 +673,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isLoggedIn: Boolean(token && user),
         authLoading,
         authError,
+        pendingMfaTicket,
+        clearAuthError,
+        cancelMfa,
+        verifyMfaCode,
         user,
         token,
         permissions,

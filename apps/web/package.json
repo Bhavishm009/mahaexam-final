@@ -1,0 +1,18 @@
+{
+  "name": "@mahaexam/web",
+  "version": "1.0.0",
+  "private": true,
+  "prisma": {
+    "schema": "../../prisma/schema.prisma"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p jsconfig.json"
+  },
+  "dependencies": {
+    "@mahaexam/shared": "*"
+  }
+}

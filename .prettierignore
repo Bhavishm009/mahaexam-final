@@ -1,10 +1,12 @@
 node_modules
 .next
+apps/web/.next
 out
 dist
 build
 coverage
 public
+apps/web/public
 *.min.js
 *.map
 prisma/migrations
