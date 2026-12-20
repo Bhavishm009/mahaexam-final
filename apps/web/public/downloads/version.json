@@ -1,14 +1,14 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 8,
-  "latestVersionName": "1.4.2",
+  "latestVersionCode": 9,
+  "latestVersionName": "1.4.3",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "Download page and automatic release notifications.",
-  "releaseNotesMr": "नवीन आवृत्तीच्या सूचना आणि APK डाउनलोड सुधारणा.",
-  "fileSizeBytes": 99749880,
-  "publishedAt": "2026-12-20T11:00:34.781Z",
-  "mobileSourceHash": "bdcfa4061520f4b9dfa6b2a9d9a060d84cdc74f30701c9e57e0819972235f34e",
-  "apkSha256": "877dd67cfc02fd2b5adb81234b80a1b7eee23ee6fc1684062cccd678fdd61d79"
+  "releaseNotes": "Improved card spacing and role-specific portal tools.",
+  "releaseNotesMr": "कार्ड मांडणी आणि भूमिकेनुसार पोर्टल पर्याय सुधारले.",
+  "fileSizeBytes": 100527177,
+  "publishedAt": "2026-12-20T11:31:35.095Z",
+  "mobileSourceHash": "0c8df8028801333d724845b723a0b7423f598fd99782959df348b927a50a475d",
+  "apkSha256": "aff8f5a9473eded9aaff123205742e42f99bb54f0c93370d5c4221597b45cd79"
 }

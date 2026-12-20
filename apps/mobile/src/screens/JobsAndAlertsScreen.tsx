@@ -26,7 +26,7 @@ export function JobsAndBlogsScreen({
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
         <Text style={{ fontSize: 22, fontWeight: "900", color: palette.foreground }}>
           {isMarathi ? "भरती जाहिराती व अभ्यास लेख" : "Govt Jobs & Study Guides"}
         </Text>
@@ -362,7 +362,7 @@ export function NotificationsScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
       refreshControl={
         <RefreshControl refreshing={notificationsLoading} onRefresh={refreshNotifications} />
       }

@@ -1,4 +1,5 @@
 export * from "./rbac";
+export * from "./portal-navigation";
 export * from "./types";
 export * from "./theme";
 

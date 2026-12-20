@@ -39,7 +39,7 @@ export function ExamsScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
       refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
     >
       <View

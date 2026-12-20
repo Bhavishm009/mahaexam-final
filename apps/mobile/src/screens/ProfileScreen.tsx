@@ -78,7 +78,7 @@ export function ProfileScreen() {
     user?.role === "SUPER_ADMIN" || user?.role === "ADMIN" || user?.role === "TEACHER";
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}>
       {/* Clean User Card or Guest Sign-In Card */}
       {user ? (
         <ClayCard>

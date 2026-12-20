@@ -19,7 +19,7 @@ export function UpdatesScreen() {
     installAppUpdate,
   } = useApp();
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 104 }}>
+    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
       {/* Clean App Updates Card */}
       <ClayCard>
         <View

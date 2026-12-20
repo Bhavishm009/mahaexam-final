@@ -16,6 +16,7 @@ import { ResultsScreen } from "./src/screens/ResultsScreen";
 import { JobsAndBlogsScreen, NotificationsScreen } from "./src/screens/JobsAndAlertsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { AdminScreen } from "./src/screens/AdminScreen";
+import { PortalScreen } from "./src/screens/PortalScreen";
 
 function MainShell() {
   const {
@@ -122,7 +123,8 @@ function MainShell() {
               activeTab === "jobs" ||
               activeTab === "notifications" ||
               activeTab === "admin" ||
-              activeTab === "updates"
+              activeTab === "updates" ||
+              activeTab === "portal"
                 ? "home"
                 : activeTab
             }
@@ -140,7 +142,8 @@ function MainShell() {
     activeTab === "jobs" ||
     activeTab === "notifications" ||
     activeTab === "admin" ||
-    activeTab === "updates";
+    activeTab === "updates" ||
+    activeTab === "portal";
   const subTitle =
     activeTab === "updates"
       ? isMarathi
@@ -154,9 +157,13 @@ function MainShell() {
           ? isMarathi
             ? "सूचना (Notifications)"
             : "Notifications"
-          : isMarathi
-            ? "अ‍ॅडमिन कन्सोल"
-            : "Admin Console";
+          : activeTab === "portal"
+            ? isMarathi
+              ? "पोर्टल पर्याय"
+              : "Portal tools"
+            : isMarathi
+              ? "अ‍ॅडमिन कन्सोल"
+              : "Admin Console";
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: palette.background }} edges={["top"]}>
@@ -246,18 +253,10 @@ function MainShell() {
         {activeTab === "profile" && <ProfileScreen />}
         {activeTab === "admin" && <AdminScreen />}
         {activeTab === "updates" && <UpdatesScreen />}
+        {activeTab === "portal" && <PortalScreen />}
       </View>
 
-      <SafeAreaView
-        edges={["bottom"]}
-        style={{
-          position: "absolute",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: "transparent",
-        }}
-      >
+      <SafeAreaView edges={["bottom"]} style={{ backgroundColor: palette.background }}>
         <AnimatedTabBar
           tabs={tabs}
           activeTab={isSubView ? "home" : activeTab}

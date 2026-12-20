@@ -37,7 +37,7 @@ export function AdminScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
       refreshControl={<RefreshControl refreshing={adminLoading} onRefresh={refreshAdminConsole} />}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>

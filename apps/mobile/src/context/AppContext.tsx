@@ -34,7 +34,15 @@ import {
 } from "../services/updater";
 
 export type MainTab =
-  "home" | "exams" | "results" | "jobs" | "notifications" | "profile" | "admin" | "updates";
+  | "home"
+  | "exams"
+  | "results"
+  | "jobs"
+  | "notifications"
+  | "profile"
+  | "admin"
+  | "updates"
+  | "portal";
 
 export interface ActiveAttemptState {
   attemptId: string;

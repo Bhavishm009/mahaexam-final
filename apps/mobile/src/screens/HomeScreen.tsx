@@ -80,13 +80,13 @@ export function HomeScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 16 }}
+      contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 16 }}
       refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
     >
       {/* Auto-Update Alert Card */}
       {updateManifest?.updateAvailable ? (
         <ClayCard
-          onPress={() => setActiveTab("profile")}
+          onPress={() => setActiveTab("updates")}
           backgroundColor={`${palette.secondary}18`}
           borderColor={`${palette.secondary}66`}
         >
@@ -418,12 +418,14 @@ export function ExamRowCard({
       <View
         style={{
           flexDirection: "row",
+          flexWrap: "wrap",
           justifyContent: "space-between",
           alignItems: "center",
+          gap: 10,
           marginTop: 14,
         }}
       >
-        <View style={{ flexDirection: "row", gap: 6 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           <Pill text={`${exam.totalQuestions} Qs`} />
           <Pill text={`${exam.durationMinutes} min`} />
           {exam.negativeMarks > 0 ? <Pill text={`-${exam.negativeMarks}`} /> : null}
@@ -434,6 +436,7 @@ export function ExamRowCard({
           onPress={() => (isLoggedIn ? onStart() : openAuthPrompt(exam.id))}
           style={{
             backgroundColor: canAttempt || !isLoggedIn ? palette.primary : palette.muted,
+            minHeight: 44,
             paddingHorizontal: 14,
             paddingVertical: 9,
             borderRadius: 13,

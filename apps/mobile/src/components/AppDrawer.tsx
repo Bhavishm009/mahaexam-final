@@ -18,12 +18,13 @@ import {
   Check,
   Download,
   Menu,
+  LayoutDashboard,
   ShieldCheck,
   X,
 } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 
-export type DrawerDestination = "jobs" | "blogs" | "notifications" | "updates" | "admin";
+export type DrawerDestination = "jobs" | "blogs" | "notifications" | "updates" | "admin" | "portal";
 
 export function AppDrawer({
   visible,
@@ -74,6 +75,15 @@ export function AppDrawer({
     { key: "jobs" as const, label: isMarathi ? "भरती जाहिराती" : "Job alerts", icon: Briefcase },
     { key: "notifications" as const, label: isMarathi ? "सूचना" : "Notifications", icon: Bell },
     { key: "updates" as const, label: isMarathi ? "अ‍ॅप अपडेट्स" : "App updates", icon: Download },
+    ...(user
+      ? [
+          {
+            key: "portal" as const,
+            label: isMarathi ? "पोर्टल पर्याय" : "Portal tools",
+            icon: LayoutDashboard,
+          },
+        ]
+      : []),
     ...(user?.role === "SUPER_ADMIN"
       ? [{ key: "admin" as const, label: "Admin console", icon: ShieldCheck }]
       : []),

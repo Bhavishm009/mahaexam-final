@@ -81,7 +81,7 @@ export function ResultsScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 104, gap: 14 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
         refreshControl={<RefreshControl refreshing={resultsLoading} onRefresh={refreshResults} />}
       >
         <View
