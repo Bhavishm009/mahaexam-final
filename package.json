@@ -2,6 +2,10 @@
   "name": "maharashtra-exam-platform",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -23,6 +27,10 @@
     "validate": "npm run format:check && npm run lint && npm run typecheck && npm run prisma:validate",
     "prisma:format": "prisma format",
     "test:apis": "node scripts/test-all-apis.mjs",
+    "mobile:start": "npm --workspace=@mahaexam/mobile run start",
+    "mobile:android": "npm --workspace=@mahaexam/mobile run android",
+    "mobile:prebuild": "npm --workspace=@mahaexam/mobile run prebuild:android",
+    "mobile:typecheck": "npm --workspace=@mahaexam/mobile run typecheck",
     "prepare": "husky"
   },
   "dependencies": {

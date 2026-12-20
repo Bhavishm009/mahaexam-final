@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { sendWebPushNotification } from "@/lib/push-notification-service";
 
-export async function GET() {
+export async function GET(request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE)?.value;
-    const session = await verifySessionToken(token);
+    const session = await getSessionFromRequest(request);
 
     if (!session || session.role !== "SUPER_ADMIN") {
       return NextResponse.json(
@@ -51,9 +48,7 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE)?.value;
-    const session = await verifySessionToken(token);
+    const session = await getSessionFromRequest(request);
 
     if (!session || session.role !== "SUPER_ADMIN") {
       return NextResponse.json(

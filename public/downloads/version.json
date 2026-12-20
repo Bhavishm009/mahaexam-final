@@ -1,0 +1,12 @@
+{
+  "appId": "com.mahaexam.app",
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
+  "minSupportedVersionCode": 1,
+  "forceUpdate": false,
+  "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
+  "releaseNotes": "MahaExam Android release with 24 live exams, 604 verified questions, RBAC roles & permissions, instant notifications, and auto-update support.",
+  "releaseNotesMr": "२४ सराव परीक्षा, ६०४ अस्सल प्रश्न, भूमिका व परवानग्या, त्वरित नोटिफिकेशन्स आणि ऑटो-अपडेट सुविधेसह महाएक्झाम अँड्रॉइड अ‍ॅप.",
+  "fileSizeBytes": 33794532,
+  "publishedAt": "2026-12-20T07:30:00.000Z"
+}

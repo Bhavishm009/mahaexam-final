@@ -1,0 +1,467 @@
+import React from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Briefcase,
+  Building2,
+  FileText,
+  Layers,
+  Play,
+  Shield,
+  Sparkles,
+  Trees,
+} from "lucide-react-native";
+import { PERMISSIONS, type ExamItemDto } from "@mahaexam/shared";
+import { useApp } from "../context/AppContext";
+import {
+  AnimatedLiveBadge,
+  AnimatedStagger,
+  ClayButton,
+  ClayCard,
+  ShimmerBox,
+} from "../components/ClayUI";
+import { RADIUS } from "../theme/tokens";
+
+export function CategoryIcon({
+  slug,
+  color,
+  size = 20,
+}: {
+  slug: string;
+  color: string;
+  size?: number;
+}) {
+  switch (slug) {
+    case "police-bharti":
+      return <Shield size={size} color={color} />;
+    case "mpsc":
+      return <Award size={size} color={color} />;
+    case "talathi":
+      return <FileText size={size} color={color} />;
+    case "zp-bharti":
+      return <Building2 size={size} color={color} />;
+    case "vanrakshak":
+      return <Trees size={size} color={color} />;
+    case "pyq":
+      return <BookOpen size={size} color={color} />;
+    default:
+      return <Layers size={size} color={color} />;
+  }
+}
+
+export function HomeScreen() {
+  const {
+    palette,
+    isMarathi,
+    user,
+    exams,
+    categories,
+    results,
+    jobs,
+    examsLoading,
+    attemptStarting,
+    updateManifest,
+    can,
+    refreshExams,
+    startExam,
+    setSelectedCategory,
+    setActiveTab,
+  } = useApp();
+
+  const firstName = user?.name?.split(" ")[0] || "Aspirant";
+  const avgScore = results.length
+    ? Math.round(results.reduce((s, r) => s + (r.percentage || 0), 0) / results.length)
+    : 0;
+  const canAttempt = can(PERMISSIONS.ATTEMPT_EXAMS);
+
+  return (
+    <ScrollView
+      contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
+      refreshControl={<RefreshControl refreshing={examsLoading} onRefresh={refreshExams} />}
+    >
+      {/* Auto-Update Alert Card */}
+      {updateManifest?.updateAvailable ? (
+        <ClayCard
+          onPress={() => setActiveTab("profile")}
+          backgroundColor={`${palette.secondary}18`}
+          borderColor={`${palette.secondary}66`}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Sparkles size={26} color={palette.secondary} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: "800", fontSize: 15, color: palette.secondary }}>
+                {isMarathi
+                  ? `नवीन अपडेट उपलब्ध (v${updateManifest.latestVersionName})`
+                  : `App Update Ready (v${updateManifest.latestVersionName})`}
+              </Text>
+              <Text style={{ fontSize: 13, color: palette.foreground, marginTop: 2 }}>
+                {isMarathi
+                  ? "डाउनलोड आणि इन्स्टॉल करण्यासाठी येथे टॅप करा."
+                  : "Tap to download and install automatically."}
+              </Text>
+            </View>
+            <ArrowRight size={20} color={palette.secondary} />
+          </View>
+        </ClayCard>
+      ) : null}
+
+      {/* Hero Gradient Banner */}
+      <AnimatedStagger index={0}>
+        <LinearGradient
+          colors={["#4F46E5", "#3730A3"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: RADIUS.xxl,
+            padding: 20,
+            shadowColor: "#4F46E5",
+            shadowOpacity: 0.25,
+            shadowRadius: 14,
+            elevation: 8,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <AnimatedLiveBadge label={`${exams.length} LIVE EXAMS`} color="#34D399" />
+            <View
+              style={{
+                backgroundColor: "rgba(255,255,255,0.18)",
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: RADIUS.pill,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "800" }}>
+                {user?.role || "STUDENT"}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={{ fontSize: 24, fontWeight: "900", color: "#FFFFFF", marginTop: 14 }}>
+            {isMarathi ? `नमस्कार ${firstName},` : `Hello ${firstName},`}
+          </Text>
+          <Text style={{ fontSize: 14, color: "#E0E7FF", marginTop: 4, lineHeight: 20 }}>
+            {isMarathi
+              ? "पोलीस भरती, MPSC, तलाठी, वनरक्षक आणि जिल्हा परिषद परीक्षांसाठी अस्सल प्रश्नसंच सोडवा."
+              : "Attempt verified real-question CBT tests across Police Bharti, MPSC, Talathi & ZP."}
+          </Text>
+
+          <ClayButton
+            title={isMarathi ? "सराव परीक्षा सुरू करा" : "Explore All 24+ Exams"}
+            icon={<Play size={18} color="#FFFFFF" />}
+            color="#EA580C"
+            onPress={() => setActiveTab("exams")}
+            style={{ marginTop: 16 }}
+          />
+        </LinearGradient>
+      </AnimatedStagger>
+
+      {/* Metrics Trio */}
+      <AnimatedStagger index={1}>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {[
+            {
+              value: `${exams.length}`,
+              label: isMarathi ? "लाइव्ह परीक्षा" : "Live Tests",
+              color: palette.primary,
+            },
+            {
+              value: `${results.length}`,
+              label: isMarathi ? "पूर्ण चाचण्या" : "Attempted",
+              color: palette.secondary,
+            },
+            {
+              value: `${avgScore}%`,
+              label: isMarathi ? "सरासरी गुण" : "Avg Score",
+              color: palette.success,
+            },
+          ].map((stat, idx) => (
+            <ClayCard key={idx} style={{ flex: 1 }} padding={12}>
+              <Text style={{ fontSize: 22, fontWeight: "900", color: stat.color }}>
+                {stat.value}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 11,
+                  fontWeight: "700",
+                  color: palette.mutedForeground,
+                  marginTop: 2,
+                }}
+              >
+                {stat.label}
+              </Text>
+            </ClayCard>
+          ))}
+        </View>
+      </AnimatedStagger>
+
+      {/* Categories Strip */}
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ fontSize: 18, fontWeight: "900", color: palette.foreground }}>
+          {isMarathi ? "परीक्षा विभाग (Categories)" : "Exam Categories"}
+        </Text>
+        <Text style={{ fontSize: 13, fontWeight: "700", color: palette.primary }}>
+          {categories.length} {isMarathi ? "विभाग" : "Portals"}
+        </Text>
+      </View>
+
+      {examsLoading && categories.length === 0 ? (
+        <ShimmerBox height={110} />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 12 }}
+        >
+          {categories.map((cat) => (
+            <ClayCard
+              key={cat.slug}
+              onPress={() => {
+                setSelectedCategory(cat.slug);
+                setActiveTab("exams");
+              }}
+              style={{ width: 152 }}
+              padding={14}
+            >
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 13,
+                  backgroundColor: palette.primaryContainer,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <CategoryIcon slug={cat.slug} color={palette.primary} size={22} />
+              </View>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontSize: 14,
+                  fontWeight: "800",
+                  color: palette.foreground,
+                  marginTop: 10,
+                }}
+              >
+                {isMarathi ? cat.nameMr : cat.name}
+              </Text>
+              <Text style={{ fontSize: 12, color: palette.mutedForeground, marginTop: 2 }}>
+                {cat.examCount} {isMarathi ? "परीक्षा" : "Exams"}
+              </Text>
+            </ClayCard>
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Featured Exams */}
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ fontSize: 18, fontWeight: "900", color: palette.foreground }}>
+          {isMarathi ? "नवीनतम लाइव्ह परीक्षा" : "Featured Live Exams"}
+        </Text>
+        <Pressable
+          onPress={() => setActiveTab("exams")}
+          style={{
+            backgroundColor: palette.primaryContainer,
+            paddingHorizontal: 12,
+            paddingVertical: 6,
+            borderRadius: 12,
+          }}
+        >
+          <Text style={{ fontSize: 12, fontWeight: "800", color: palette.onPrimaryContainer }}>
+            {isMarathi ? "सर्व पहा" : "View All"}
+          </Text>
+        </Pressable>
+      </View>
+
+      {examsLoading && exams.length === 0 ? (
+        <View style={{ gap: 12 }}>
+          <ShimmerBox height={120} />
+          <ShimmerBox height={120} />
+        </View>
+      ) : (
+        exams.slice(0, 5).map((exam, idx) => (
+          <AnimatedStagger key={exam.id} index={idx}>
+            <ExamRowCard
+              exam={exam}
+              canAttempt={canAttempt}
+              starting={attemptStarting}
+              onStart={() => startExam(exam.id)}
+            />
+          </AnimatedStagger>
+        ))
+      )}
+
+      {/* Govt Jobs Banner */}
+      {jobs.length > 0 ? (
+        <ClayCard onPress={() => setActiveTab("jobs")}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 14,
+                backgroundColor: palette.secondaryContainer,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Briefcase size={22} color={palette.secondary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: palette.foreground }}>
+                {isMarathi
+                  ? `ताज्या भरती जाहिराती (${jobs.length})`
+                  : `Latest Govt Job Alerts (${jobs.length})`}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 2 }}
+              >
+                {isMarathi ? jobs[0].titleMr || jobs[0].title : jobs[0].title}
+              </Text>
+            </View>
+            <ArrowRight size={20} color={palette.foreground} />
+          </View>
+        </ClayCard>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+export function ExamRowCard({
+  exam,
+  canAttempt,
+  starting,
+  onStart,
+}: {
+  exam: ExamItemDto;
+  canAttempt: boolean;
+  starting: boolean;
+  onStart: () => void;
+}) {
+  const { palette, isMarathi } = useApp();
+
+  return (
+    <ClayCard onPress={canAttempt && !starting ? onStart : undefined}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: palette.primaryContainer,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: RADIUS.pill,
+          }}
+        >
+          <Text style={{ fontSize: 11, fontWeight: "800", color: palette.onPrimaryContainer }}>
+            {isMarathi ? exam.categoryNameMr || exam.examType : exam.categoryName || exam.examType}
+          </Text>
+        </View>
+        <AnimatedLiveBadge
+          label={exam.isFree ? "FREE" : `₹${exam.price}`}
+          color={palette.success}
+        />
+      </View>
+
+      <Text
+        numberOfLines={2}
+        style={{ fontSize: 16, fontWeight: "800", color: palette.foreground, marginTop: 10 }}
+      >
+        {exam.title}
+      </Text>
+      {exam.description ? (
+        <Text
+          numberOfLines={2}
+          style={{ fontSize: 13, color: palette.mutedForeground, marginTop: 4, lineHeight: 18 }}
+        >
+          {exam.description}
+        </Text>
+      ) : null}
+
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginTop: 14,
+        }}
+      >
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          <Pill text={`${exam.totalQuestions} Qs`} />
+          <Pill text={`${exam.durationMinutes} min`} />
+          {exam.negativeMarks > 0 ? <Pill text={`-${exam.negativeMarks}`} /> : null}
+        </View>
+
+        <Pressable
+          disabled={!canAttempt || starting}
+          onPress={onStart}
+          style={{
+            backgroundColor: canAttempt ? palette.primary : palette.muted,
+            paddingHorizontal: 14,
+            paddingVertical: 9,
+            borderRadius: 13,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 5,
+          }}
+        >
+          <Text
+            style={{
+              color: canAttempt ? "#FFFFFF" : palette.mutedForeground,
+              fontWeight: "800",
+              fontSize: 13,
+            }}
+          >
+            {isMarathi ? "सोडवा" : "Attempt"}
+          </Text>
+          <ArrowRight size={15} color={canAttempt ? "#FFFFFF" : palette.mutedForeground} />
+        </Pressable>
+      </View>
+    </ClayCard>
+  );
+}
+
+function Pill({ text }: { text: string }) {
+  const { palette } = useApp();
+  return (
+    <View
+      style={{
+        backgroundColor: palette.muted,
+        paddingHorizontal: 9,
+        paddingVertical: 4,
+        borderRadius: 9,
+      }}
+    >
+      <Text style={{ fontSize: 11, fontWeight: "700", color: palette.mutedForeground }}>
+        {text}
+      </Text>
+    </View>
+  );
+}

@@ -27,7 +27,7 @@ export async function createNotification({ userId, type, title, message, data = 
 export async function getNotifications(userId, isSuperAdmin = false) {
   if (!userId) return [];
   const notifications = await prisma.notification.findMany({
-    where: { userId },
+    where: { OR: [{ userId }, { studentId: userId }] },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
@@ -56,5 +56,15 @@ export async function getNotifications(userId, isSuperAdmin = false) {
 }
 
 export async function markNotificationRead(id, userId) {
-  return prisma.notification.updateMany({ where: { id, userId }, data: { readAt: new Date() } });
+  return prisma.notification.updateMany({
+    where: { id, OR: [{ userId }, { studentId: userId }] },
+    data: { readAt: new Date() },
+  });
+}
+
+export async function markAllNotificationsRead(userId) {
+  return prisma.notification.updateMany({
+    where: { OR: [{ userId }, { studentId: userId }], readAt: null },
+    data: { readAt: new Date() },
+  });
 }

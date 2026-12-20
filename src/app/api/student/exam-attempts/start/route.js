@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { getStudentExamAccess } from "@/lib/exam-access-service";
 import { prisma } from "@/lib/db";
 import { rateLimit } from "@/lib/rate-limit";
@@ -10,7 +9,7 @@ import { shuffleOptionsDeterministically } from "@/lib/option-shuffler";
 export async function POST(request) {
   let s = null;
   try {
-    s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    s = await getSessionFromRequest(request);
     if (!s || !s.sub) {
       return NextResponse.json({ error: "Student login required" }, { status: 401 });
     }

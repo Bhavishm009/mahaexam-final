@@ -1,0 +1,233 @@
+import Constants from "expo-constants";
+import {
+  API_BASE_URL,
+  type AdminStatsDto,
+  type AnalyticsResponse,
+  type AppVersionManifestDto,
+  type AuthResponse,
+  type BlogPostDto,
+  type ExamCategoryDto,
+  type ExamItemDto,
+  type JobAlertDto,
+  type NotificationDto,
+  type PermissionsResponse,
+  type ResultDetailResponse,
+  type ResultSummaryDto,
+  type StartExamResponse,
+  type UserDto,
+} from "@mahaexam/shared";
+
+const BASE = (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) || API_BASE_URL;
+
+async function request<T>(
+  path: string,
+  options: {
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    token?: string | null;
+    body?: unknown;
+  } = {},
+): Promise<T> {
+  const { method = "GET", token, body } = options;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export const api = {
+  baseUrl: BASE,
+
+  login(identifier: string, password: string) {
+    return request<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: { identifier: identifier.trim(), password },
+    });
+  },
+
+  register(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    targetExam: string;
+  }) {
+    return request<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: payload,
+    });
+  },
+
+  fetchPermissions(token: string) {
+    return request<PermissionsResponse>("/api/auth/permissions", { token });
+  },
+
+  logout(token?: string | null) {
+    return request<{ success: boolean }>("/api/auth/logout", {
+      method: "POST",
+      token,
+      body: {},
+    }).catch(() => ({ success: true }));
+  },
+
+  fetchExams(category = "all", q = "") {
+    const query = encodeURIComponent(q);
+    return request<{
+      success: boolean;
+      categories: ExamCategoryDto[];
+      exams: ExamItemDto[];
+    }>(`/api/exams?category=${encodeURIComponent(category)}&q=${query}`);
+  },
+
+  startExam(token: string, examId: string) {
+    return request<StartExamResponse>("/api/student/exam-attempts/start", {
+      method: "POST",
+      token,
+      body: { examId },
+    });
+  },
+
+  syncAnswerDelta(
+    token: string,
+    payload: {
+      attemptId: string;
+      examId: string;
+      questionId: string;
+      optionId: string | null;
+      answeredCount: number;
+    },
+  ) {
+    return request<{ success: boolean }>("/api/student/exam-attempts/sync", {
+      method: "POST",
+      token,
+      body: {
+        attemptId: payload.attemptId,
+        examId: payload.examId,
+        answeredCount: payload.answeredCount,
+        delta: {
+          questionId: payload.questionId,
+          optionId: payload.optionId,
+        },
+      },
+    });
+  },
+
+  submitExam(
+    token: string,
+    payload: { attemptId: string; answers: Record<string, string>; autoSubmitted: boolean },
+  ) {
+    return request<{
+      success: boolean;
+      attemptId: string;
+      resultId: string;
+      status: string;
+    }>("/api/student/exam-attempts/submit", {
+      method: "POST",
+      token,
+      body: payload,
+    });
+  },
+
+  fetchResults(token: string) {
+    return request<{ results: ResultSummaryDto[] }>("/api/student/results", { token });
+  },
+
+  fetchResultDetail(token: string, id: string) {
+    return request<ResultDetailResponse>(`/api/student/results/${id}`, { token });
+  },
+
+  fetchAnalytics(token: string) {
+    return request<AnalyticsResponse>("/api/student/analytics", { token });
+  },
+
+  fetchNotifications(token: string) {
+    return request<{ notifications: NotificationDto[]; unreadCount: number }>(
+      "/api/notifications",
+      { token },
+    );
+  },
+
+  markNotificationRead(token: string, payload: { id?: string; markAll?: boolean }) {
+    return request<{ success: boolean }>("/api/notifications", {
+      method: "PATCH",
+      token,
+      body: payload,
+    });
+  },
+
+  triggerTestNotification(token: string, title: string, message: string) {
+    return request<{ success: boolean }>("/api/notifications", {
+      method: "POST",
+      token,
+      body: { action: "test", title, message },
+    });
+  },
+
+  fetchJobs() {
+    return request<{ success: boolean; jobs: JobAlertDto[] }>("/api/jobs?status=ALL");
+  },
+
+  fetchBlogs() {
+    return request<{ success: boolean; blogs: BlogPostDto[] }>("/api/blogs");
+  },
+
+  checkAppVersion(currentVersionCode: number) {
+    return request<AppVersionManifestDto>(`/api/app/version?versionCode=${currentVersionCode}`);
+  },
+
+  fetchAdminStats(token: string) {
+    return request<AdminStatsDto>("/api/admin/stats", { token });
+  },
+
+  fetchAdminUsers(token: string) {
+    return request<{ users: UserDto[] }>("/api/admin/users", { token });
+  },
+
+  updateUserRoleOrStatus(token: string, payload: { id: string; role?: string; status?: string }) {
+    return request<{ user: UserDto }>("/api/admin/users", {
+      method: "PATCH",
+      token,
+      body: payload,
+    });
+  },
+
+  broadcastGlobalAlert(token: string, title: string, message: string) {
+    return request<{ success: boolean; notifiedUsers: number }>("/api/notifications", {
+      method: "POST",
+      token,
+      body: { title, message, type: "SYSTEM" },
+    });
+  },
+
+  publishAppRelease(
+    token: string,
+    payload: {
+      latestVersionCode: number;
+      latestVersionName: string;
+      forceUpdate: boolean;
+      releaseNotes: string;
+    },
+  ) {
+    return request<{ success: boolean; manifest: AppVersionManifestDto }>("/api/app/version", {
+      method: "POST",
+      token,
+      body: { ...payload, releaseNotesMr: payload.releaseNotes },
+    });
+  },
+};

@@ -42,3 +42,9 @@ yarn-error.log*
 .vercel
 .env*.local
 /scratch
+apps/mobile/android/
+apps/mobile/ios/
+apps/mobile/.expo/
+apps/mobile/dist/
+*.apk
+*.aab

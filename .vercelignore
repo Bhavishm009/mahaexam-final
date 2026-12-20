@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.git
+.env
+.env*
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo
+apps/mobile/dist
+scratch
+*.aab
+!public/downloads/mahaexam-latest.apk

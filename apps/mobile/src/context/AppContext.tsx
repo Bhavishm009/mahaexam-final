@@ -1,0 +1,751 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Alert, useColorScheme } from "react-native";
+import * as Notifications from "expo-notifications";
+import {
+  hasPermission,
+  type AdminStatsDto,
+  type AnalyticsResponse,
+  type AppVersionManifestDto,
+  type BlogPostDto,
+  type ExamCategoryDto,
+  type ExamItemDto,
+  type ExamQuestionDto,
+  type JobAlertDto,
+  type NotificationDto,
+  type ResultDetailResponse,
+  type ResultSummaryDto,
+  type UserDto,
+} from "@mahaexam/shared";
+import { api } from "../services/api";
+import { storage } from "../services/storage";
+import { DarkPalette, LightPalette, type ThemePalette } from "../theme/tokens";
+import {
+  CHANNELS,
+  getNotificationPermissionStatus,
+  requestNotificationPermission,
+  setupNotificationChannels,
+  showLocalNotification,
+} from "../services/notifications";
+import {
+  checkOtaUpdateSilently,
+  downloadAndInstallApk,
+  getInstalledVersionInfo,
+} from "../services/updater";
+
+export type MainTab = "home" | "exams" | "results" | "jobs" | "notifications" | "profile" | "admin";
+
+export interface ActiveAttemptState {
+  attemptId: string;
+  examId: string;
+  title: string;
+  durationMinutes: number;
+  remainingSeconds: number;
+  questions: ExamQuestionDto[];
+  currentIndex: number;
+  answers: Record<string, string>;
+  markedForReview: string[];
+  isSyncing: boolean;
+  isSubmitting: boolean;
+}
+
+interface AppContextValue {
+  booting: boolean;
+  isLoggedIn: boolean;
+  authLoading: boolean;
+  authError: string | null;
+  user: UserDto | null;
+  token: string | null;
+  permissions: string[];
+  can: (perm: string) => boolean;
+
+  language: "mr" | "en";
+  isMarathi: boolean;
+  setLanguage: (lang: "mr" | "en") => void;
+
+  themeMode: "SYSTEM" | "LIGHT" | "DARK";
+  setThemeMode: (mode: "SYSTEM" | "LIGHT" | "DARK") => void;
+  palette: ThemePalette;
+
+  reducedMotion: boolean;
+  setReducedMotion: (val: boolean) => void;
+
+  activeTab: MainTab;
+  setActiveTab: (tab: MainTab) => void;
+
+  examsLoading: boolean;
+  categories: ExamCategoryDto[];
+  exams: ExamItemDto[];
+  selectedCategory: string;
+  setSelectedCategory: (slug: string) => void;
+  examSearchQuery: string;
+  setExamSearchQuery: (q: string) => void;
+  refreshExams: () => Promise<void>;
+
+  attemptStarting: boolean;
+  activeAttempt: ActiveAttemptState | null;
+  startExam: (examId: string) => Promise<void>;
+  selectAnswer: (questionId: string, optionId: string) => void;
+  toggleMarkForReview: (questionId: string) => void;
+  jumpToQuestion: (index: number) => void;
+  submitActiveExam: (autoSubmitted?: boolean) => Promise<void>;
+  exitAttemptWithoutSubmit: () => void;
+
+  resultsLoading: boolean;
+  results: ResultSummaryDto[];
+  analytics: AnalyticsResponse | null;
+  selectedResultDetail: ResultDetailResponse | null;
+  resultDetailLoading: boolean;
+  openResultDetail: (id: string) => Promise<void>;
+  closeResultDetail: () => void;
+  refreshResults: () => Promise<void>;
+
+  notificationsLoading: boolean;
+  notifications: NotificationDto[];
+  unreadCount: number;
+  notifPermissionGranted: boolean;
+  requestOsNotificationPermission: () => Promise<boolean>;
+  refreshNotifications: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  sendDeviceTestNotification: () => Promise<void>;
+
+  jobs: JobAlertDto[];
+  blogs: BlogPostDto[];
+
+  installedVersion: { versionCode: number; versionName: string };
+  updateManifest: AppVersionManifestDto | null;
+  checkingUpdate: boolean;
+  downloadProgress: number | null;
+  updateError: string | null;
+  checkForUpdates: (silent?: boolean) => Promise<void>;
+  installAppUpdate: () => Promise<void>;
+
+  adminLoading: boolean;
+  adminStats: AdminStatsDto | null;
+  adminUsers: UserDto[];
+  refreshAdminConsole: () => Promise<void>;
+  updateUserRoleOrStatus: (id: string, role?: string, status?: string) => Promise<void>;
+  broadcastGlobalAlert: (title: string, message: string) => Promise<void>;
+  publishAppRelease: (
+    versionCode: number,
+    versionName: string,
+    forceUpdate: boolean,
+    notes: string,
+  ) => Promise<void>;
+
+  login: (identifier: string, password: string) => Promise<void>;
+  register: (payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    targetExam: string;
+  }) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const systemScheme = useColorScheme();
+  const [booting, setBooting] = useState(true);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<UserDto | null>(null);
+  const [permissions, setPermissions] = useState<string[]>([]);
+
+  const [language, setLanguageState] = useState<"mr" | "en">("mr");
+  const [themeMode, setThemeModeState] = useState<"SYSTEM" | "LIGHT" | "DARK">("SYSTEM");
+  const [reducedMotion, setReducedMotionState] = useState(false);
+  const [activeTab, setActiveTab] = useState<MainTab>("home");
+
+  const [examsLoading, setExamsLoading] = useState(false);
+  const [categories, setCategories] = useState<ExamCategoryDto[]>([]);
+  const [exams, setExams] = useState<ExamItemDto[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [examSearchQuery, setExamSearchQuery] = useState("");
+
+  const [attemptStarting, setAttemptStarting] = useState(false);
+  const [activeAttempt, setActiveAttempt] = useState<ActiveAttemptState | null>(null);
+
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [results, setResults] = useState<ResultSummaryDto[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [selectedResultDetail, setSelectedResultDetail] = useState<ResultDetailResponse | null>(
+    null,
+  );
+  const [resultDetailLoading, setResultDetailLoading] = useState(false);
+
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifPermissionGranted, setNotifPermissionGranted] = useState(false);
+
+  const [jobs, setJobs] = useState<JobAlertDto[]>([]);
+  const [blogs, setBlogs] = useState<BlogPostDto[]>([]);
+
+  const installedVersion = getInstalledVersionInfo();
+  const [updateManifest, setUpdateManifest] = useState<AppVersionManifestDto | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminStats, setAdminStats] = useState<AdminStatsDto | null>(null);
+  const [adminUsers, setAdminUsers] = useState<UserDto[]>([]);
+
+  const activeAttemptRef = useRef<ActiveAttemptState | null>(null);
+  activeAttemptRef.current = activeAttempt;
+
+  const isDark =
+    themeMode === "DARK" ? true : themeMode === "LIGHT" ? false : systemScheme === "dark";
+  const palette = isDark ? DarkPalette : LightPalette;
+
+  const can = useCallback(
+    (perm: string) => hasPermission(user?.role, permissions, perm),
+    [user?.role, permissions],
+  );
+
+  const refreshExams = useCallback(async () => {
+    setExamsLoading(true);
+    try {
+      const resp = await api.fetchExams("all", "");
+      setCategories(resp.categories || []);
+      setExams(resp.exams || []);
+    } catch {}
+    setExamsLoading(false);
+  }, []);
+
+  const refreshJobsAndBlogs = useCallback(async () => {
+    try {
+      const [j, b] = await Promise.all([api.fetchJobs(), api.fetchBlogs()]);
+      setJobs(j.jobs || []);
+      setBlogs(b.blogs || []);
+    } catch {}
+  }, []);
+
+  const refreshResults = useCallback(async () => {
+    if (!token) return;
+    setResultsLoading(true);
+    try {
+      const [resList, an] = await Promise.all([
+        api.fetchResults(token),
+        api.fetchAnalytics(token).catch(() => null),
+      ]);
+      setResults(resList.results || []);
+      if (an) setAnalytics(an);
+    } catch {}
+    setResultsLoading(false);
+  }, [token]);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!token) return;
+    setNotificationsLoading(true);
+    try {
+      const resp = await api.fetchNotifications(token);
+      setNotifications(resp.notifications || []);
+      setUnreadCount(resp.unreadCount || 0);
+
+      const seen = await storage.getSeenNotificationIds();
+      const fresh = (resp.notifications || []).filter((n) => !n.readAt && !seen.has(n.id));
+      if (fresh.length > 0) {
+        await showLocalNotification({
+          title: fresh[0].title,
+          body: fresh[0].message,
+          channelId: fresh[0].type === "RESULT" ? CHANNELS.RESULTS : CHANNELS.EXAMS,
+          tab: "notifications",
+        });
+        await storage.addSeenNotificationIds(fresh.map((n) => n.id));
+      }
+    } catch {}
+    setNotificationsLoading(false);
+  }, [token]);
+
+  const refreshAdminConsole = useCallback(async () => {
+    if (!token || user?.role !== "SUPER_ADMIN") return;
+    setAdminLoading(true);
+    try {
+      const [stats, usrResp] = await Promise.all([
+        api.fetchAdminStats(token).catch(() => null),
+        api.fetchAdminUsers(token).catch(() => ({ users: [] })),
+      ]);
+      setAdminStats(stats);
+      setAdminUsers(usrResp.users || []);
+    } catch {}
+    setAdminLoading(false);
+  }, [token, user?.role]);
+
+  const checkForUpdates = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setCheckingUpdate(true);
+        setUpdateError(null);
+      }
+      try {
+        await checkOtaUpdateSilently();
+        const manifest = await api.checkAppVersion(installedVersion.versionCode);
+        setUpdateManifest(manifest);
+        if (!silent && !manifest.updateAvailable) {
+          Alert.alert(
+            language === "mr" ? "अ‍ॅप अद्ययावत आहे" : "Up to Date",
+            language === "mr"
+              ? `तुम्ही नवीनतम आवृत्ती (v${installedVersion.versionName}) वापरत आहात.`
+              : `You are running the latest version (v${installedVersion.versionName}).`,
+          );
+        }
+      } catch (err: any) {
+        if (!silent) setUpdateError(err?.message || "Update check failed");
+      } finally {
+        if (!silent) setCheckingUpdate(false);
+      }
+    },
+    [installedVersion.versionCode, installedVersion.versionName, language],
+  );
+
+  // Bootstrap stored session, preferences, permissions & OS notifications listener
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      await setupNotificationChannels();
+      const [lang, theme, rm, session, permGranted] = await Promise.all([
+        storage.getLanguage(),
+        storage.getThemeMode(),
+        storage.getReducedMotion(),
+        storage.getSession(),
+        getNotificationPermissionStatus(),
+      ]);
+      if (!mounted) return;
+      setLanguageState(lang);
+      setThemeModeState(theme);
+      setReducedMotionState(rm);
+      setNotifPermissionGranted(permGranted);
+
+      if (session.token && session.user) {
+        setToken(session.token);
+        setUser(session.user);
+        setPermissions(session.permissions);
+        try {
+          const live = await api.fetchPermissions(session.token);
+          if (live.authenticated && live.user) {
+            setUser(live.user);
+            setPermissions(live.permissions);
+            await storage.saveSession(session.token, live.user, live.permissions);
+          }
+        } catch (err: any) {
+          if (err?.message?.includes("401") || err?.message?.includes("403")) {
+            await storage.clearSession();
+            setToken(null);
+            setUser(null);
+            setPermissions([]);
+          }
+        }
+      }
+      setBooting(false);
+      refreshExams();
+      refreshJobsAndBlogs();
+      checkForUpdates(true);
+    })();
+
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const targetTab = response.notification.request.content.data?.tab as MainTab | undefined;
+      if (targetTab) setActiveTab(targetTab);
+    });
+
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, [checkForUpdates, refreshExams, refreshJobsAndBlogs]);
+
+  // Auto-sync user data & poll notifications when logged in
+  useEffect(() => {
+    if (!token) return;
+    refreshResults();
+    refreshNotifications();
+    if (user?.role === "SUPER_ADMIN") refreshAdminConsole();
+
+    const interval = setInterval(() => {
+      refreshNotifications();
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [token, user?.role, refreshResults, refreshNotifications, refreshAdminConsole]);
+
+  const submitActiveExam = useCallback(
+    async (autoSubmitted = false) => {
+      const current = activeAttemptRef.current;
+      if (!current || !token || current.isSubmitting) return;
+      setActiveAttempt((prev) => (prev ? { ...prev, isSubmitting: true } : null));
+      try {
+        const res = await api.submitExam(token, {
+          attemptId: current.attemptId,
+          answers: current.answers,
+          autoSubmitted,
+        });
+        setActiveAttempt(null);
+        await refreshResults();
+        await showLocalNotification({
+          title: "Exam Evaluated & Submitted",
+          body: `${current.title} scorecard & explanations are now ready.`,
+          channelId: CHANNELS.RESULTS,
+          tab: "results",
+        });
+        setActiveTab("results");
+        if (res.resultId || res.attemptId) {
+          setResultDetailLoading(true);
+          try {
+            const detail = await api.fetchResultDetail(token, res.resultId || res.attemptId);
+            setSelectedResultDetail(detail);
+          } catch {}
+          setResultDetailLoading(false);
+        }
+      } catch (err: any) {
+        setActiveAttempt((prev) => (prev ? { ...prev, isSubmitting: false } : null));
+        Alert.alert("Submit Failed", err?.message || "Please retry.");
+      }
+    },
+    [token, refreshResults],
+  );
+
+  // Live 1-second exam countdown timer
+  useEffect(() => {
+    if (!activeAttempt || activeAttempt.isSubmitting) return;
+    const timer = setInterval(() => {
+      setActiveAttempt((prev) => {
+        if (!prev || prev.isSubmitting) return prev;
+        if (prev.remainingSeconds <= 1) {
+          setTimeout(() => submitActiveExam(true), 0);
+          return { ...prev, remainingSeconds: 0 };
+        }
+        return { ...prev, remainingSeconds: prev.remainingSeconds - 1 };
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [activeAttempt?.attemptId, activeAttempt?.isSubmitting, submitActiveExam]);
+
+  const login = async (identifier: string, password: string) => {
+    if (!identifier.trim() || !password) {
+      setAuthError("Please enter email/phone and password.");
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const auth = await api.login(identifier, password);
+      if (!auth.token || !auth.user) {
+        throw new Error(auth.mfaRequired ? "MFA verification required." : "Invalid response");
+      }
+      const permResp = await api.fetchPermissions(auth.token).catch(() => null);
+      const perms = permResp?.permissions || [];
+      await storage.saveSession(auth.token, auth.user, perms);
+      setToken(auth.token);
+      setUser(auth.user);
+      setPermissions(perms);
+      setActiveTab("home");
+    } catch (err: any) {
+      setAuthError(err?.message || "Unable to sign in.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const register = async (payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    targetExam: string;
+  }) => {
+    if (
+      !payload.name.trim() ||
+      (!payload.email.trim() && !payload.phone.trim()) ||
+      payload.password.length < 6
+    ) {
+      setAuthError("Name, email/phone, and password (min 6 chars) are required.");
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const auth = await api.register(payload);
+      if (!auth.token || !auth.user) throw new Error("Registration failed.");
+      const permResp = await api.fetchPermissions(auth.token).catch(() => null);
+      const perms = permResp?.permissions || [];
+      await storage.saveSession(auth.token, auth.user, perms);
+      setToken(auth.token);
+      setUser(auth.user);
+      setPermissions(perms);
+      setActiveTab("home");
+      await showLocalNotification({
+        title: `Welcome, ${auth.user.name}!`,
+        body: "All 24 LIVE real-question Maharashtra mock exams are unlocked.",
+        tab: "exams",
+      });
+    } catch (err: any) {
+      setAuthError(err?.message || "Unable to create account.");
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    await api.logout(token);
+    await storage.clearSession();
+    setToken(null);
+    setUser(null);
+    setPermissions([]);
+    setActiveAttempt(null);
+    setResults([]);
+    setAnalytics(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    setAdminStats(null);
+    setAdminUsers([]);
+    setSelectedResultDetail(null);
+  };
+
+  const startExam = async (examId: string) => {
+    if (!token) return;
+    setAttemptStarting(true);
+    try {
+      const resp = await api.startExam(token, examId);
+      if (!resp.attempt || !resp.exam) throw new Error(resp.error || "Exam start failed");
+      setActiveAttempt({
+        attemptId: resp.attempt.id,
+        examId: resp.exam.id,
+        title: resp.exam.title,
+        durationMinutes: resp.exam.durationMinutes,
+        remainingSeconds: Math.max(10, resp.exam.durationMinutes) * 60,
+        questions: resp.exam.questions,
+        currentIndex: 0,
+        answers: resp.attempt.answers || {},
+        markedForReview: [],
+        isSyncing: false,
+        isSubmitting: false,
+      });
+    } catch (err: any) {
+      Alert.alert("Cannot Start Exam", err?.message || "Please try again.");
+    } finally {
+      setAttemptStarting(false);
+    }
+  };
+
+  const selectAnswer = (questionId: string, optionId: string) => {
+    const current = activeAttemptRef.current;
+    if (!current || !token) return;
+    const nextAnswers = { ...current.answers };
+    if (nextAnswers[questionId] === optionId) {
+      delete nextAnswers[questionId];
+    } else {
+      nextAnswers[questionId] = optionId;
+    }
+    const chosen = nextAnswers[questionId] ?? null;
+    setActiveAttempt({ ...current, answers: nextAnswers, isSyncing: true });
+
+    api
+      .syncAnswerDelta(token, {
+        attemptId: current.attemptId,
+        examId: current.examId,
+        questionId,
+        optionId: chosen,
+        answeredCount: Object.keys(nextAnswers).length,
+      })
+      .finally(() => {
+        setActiveAttempt((prev) => (prev ? { ...prev, isSyncing: false } : null));
+      });
+  };
+
+  const toggleMarkForReview = (questionId: string) => {
+    setActiveAttempt((prev) => {
+      if (!prev) return null;
+      const exists = prev.markedForReview.includes(questionId);
+      return {
+        ...prev,
+        markedForReview: exists
+          ? prev.markedForReview.filter((x) => x !== questionId)
+          : [...prev.markedForReview, questionId],
+      };
+    });
+  };
+
+  const jumpToQuestion = (index: number) => {
+    setActiveAttempt((prev) => {
+      if (!prev || index < 0 || index >= prev.questions.length) return prev;
+      return { ...prev, currentIndex: index };
+    });
+  };
+
+  const openResultDetail = async (id: string) => {
+    if (!token) return;
+    setResultDetailLoading(true);
+    try {
+      const detail = await api.fetchResultDetail(token, id);
+      setSelectedResultDetail(detail);
+    } catch (err: any) {
+      Alert.alert("Result Unavailable", err?.message || "Could not load details.");
+    } finally {
+      setResultDetailLoading(false);
+    }
+  };
+
+  const requestOsNotificationPermission = async () => {
+    const ok = await requestNotificationPermission();
+    setNotifPermissionGranted(ok);
+    return ok;
+  };
+
+  const sendDeviceTestNotification = async () => {
+    const ok = await requestOsNotificationPermission();
+    const title =
+      language === "mr" ? "MahaExam चाचणी सूचना सक्रिय!" : "MahaExam Notification Test Active!";
+    const body =
+      language === "mr"
+        ? "लाइव्ह परीक्षा, सरकारी भरती व निकाल सूचना आता तुमच्या डिव्हाइसवर त्वरित मिळतील."
+        : "Instant alerts for LIVE exams, Govt Jobs, and scorecards are working on your device.";
+
+    if (ok) {
+      await showLocalNotification({ title, body, channelId: CHANNELS.EXAMS, tab: "notifications" });
+    }
+    if (token) {
+      await api.triggerTestNotification(token, title, body).catch(() => {});
+      await refreshNotifications();
+    }
+  };
+
+  const installAppUpdate = async () => {
+    if (!updateManifest?.apkUrl) return;
+    setUpdateError(null);
+    setDownloadProgress(0);
+    try {
+      await downloadAndInstallApk(updateManifest.apkUrl, (pct) => setDownloadProgress(pct));
+      setDownloadProgress(null);
+    } catch (err: any) {
+      setDownloadProgress(null);
+      setUpdateError(err?.message || "Download or installation failed.");
+    }
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        booting,
+        isLoggedIn: Boolean(token && user),
+        authLoading,
+        authError,
+        user,
+        token,
+        permissions,
+        can,
+        language,
+        isMarathi: language === "mr",
+        setLanguage: (lang) => {
+          setLanguageState(lang);
+          storage.setLanguage(lang);
+        },
+        themeMode,
+        setThemeMode: (mode) => {
+          setThemeModeState(mode);
+          storage.setThemeMode(mode);
+        },
+        palette,
+        reducedMotion,
+        setReducedMotion: (val) => {
+          setReducedMotionState(val);
+          storage.setReducedMotion(val);
+        },
+        activeTab,
+        setActiveTab,
+        examsLoading,
+        categories,
+        exams,
+        selectedCategory,
+        setSelectedCategory,
+        examSearchQuery,
+        setExamSearchQuery,
+        refreshExams,
+        attemptStarting,
+        activeAttempt,
+        startExam,
+        selectAnswer,
+        toggleMarkForReview,
+        jumpToQuestion,
+        submitActiveExam,
+        exitAttemptWithoutSubmit: () => setActiveAttempt(null),
+        resultsLoading,
+        results,
+        analytics,
+        selectedResultDetail,
+        resultDetailLoading,
+        openResultDetail,
+        closeResultDetail: () => setSelectedResultDetail(null),
+        refreshResults,
+        notificationsLoading,
+        notifications,
+        unreadCount,
+        notifPermissionGranted,
+        requestOsNotificationPermission,
+        refreshNotifications,
+        markNotificationRead: async (id) => {
+          if (!token) return;
+          await api.markNotificationRead(token, { id }).catch(() => {});
+          await refreshNotifications();
+        },
+        markAllNotificationsRead: async () => {
+          if (!token) return;
+          await api.markNotificationRead(token, { markAll: true }).catch(() => {});
+          await refreshNotifications();
+        },
+        sendDeviceTestNotification,
+        jobs,
+        blogs,
+        installedVersion,
+        updateManifest,
+        checkingUpdate,
+        downloadProgress,
+        updateError,
+        checkForUpdates,
+        installAppUpdate,
+        adminLoading,
+        adminStats,
+        adminUsers,
+        refreshAdminConsole,
+        updateUserRoleOrStatus: async (id, role, status) => {
+          if (!token) return;
+          await api.updateUserRoleOrStatus(token, { id, role, status });
+          await refreshAdminConsole();
+        },
+        broadcastGlobalAlert: async (title, message) => {
+          if (!token) return;
+          await api.broadcastGlobalAlert(token, title, message);
+          await refreshNotifications();
+        },
+        publishAppRelease: async (
+          latestVersionCode,
+          latestVersionName,
+          forceUpdate,
+          releaseNotes,
+        ) => {
+          if (!token) return;
+          await api.publishAppRelease(token, {
+            latestVersionCode,
+            latestVersionName,
+            forceUpdate,
+            releaseNotes,
+          });
+          await checkForUpdates(true);
+        },
+        login,
+        register,
+        logout,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error("useApp must be used inside AppProvider");
+  return ctx;
+}

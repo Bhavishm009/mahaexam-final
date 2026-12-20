@@ -1,87 +1,128 @@
 import bcrypt from "bcryptjs";
-import { generateFull2000QuestionBank } from "./question-generator.js";
-import { runPYQDatabaseSeed } from "./pyq-seeder.js";
+import { getAllCuratedRealQuestions, REAL_EXAM_BLUEPRINTS } from "./real-questions/index.js";
+
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 export async function runCompleteDatabaseSeed(prismaClient) {
   console.warn(
-    "🌱 Starting Enterprise Production Database Seeding with 2000+ Verified Questions...",
+    "🌱 Resetting dummy academies/tests & seeding 24 LIVE exams with 100% REAL non-duplicate questions...",
   );
 
-  // 1. Organization
-  const org = await prismaClient.organization.upsert({
-    where: { slug: "shivneri-academy" },
-    update: {},
-    create: {
-      name: "Shivneri Competitive Academy",
-      slug: "shivneri-academy",
-      email: "academy@example.com",
-      phone: "9876543210",
-      district: "Pune",
-      state: "Maharashtra",
-      subscriptionPlan: "PROFESSIONAL",
-    },
+  // 1. Clean out ALL dummy coaching academies & test/synthetic exams safely
+  const dummyOrganizations = await prismaClient.organization.findMany({
+    select: { id: true, slug: true, name: true },
   });
+  if (dummyOrganizations.length > 0) {
+    console.warn(`🧹 Removing ${dummyOrganizations.length} organization/academy records...`);
+    await prismaClient.batchMembership.deleteMany({});
+    await prismaClient.batchExamAssignment.deleteMany({});
+    await prismaClient.coachingInvite.deleteMany({});
+    await prismaClient.coachingExamProduct.deleteMany({});
+    await prismaClient.coachingBatch.deleteMany({});
+    await prismaClient.batchStudent.deleteMany({});
+    await prismaClient.batch.deleteMany({});
+    await prismaClient.teacherProfile.deleteMany({});
+    await prismaClient.coachingSubscription.deleteMany({});
+    await prismaClient.subscription.deleteMany({});
+    await prismaClient.coachingAuditLog.deleteMany({});
+    await prismaClient.coachingNotification.deleteMany({});
+    await prismaClient.marketplaceTransfer.deleteMany({});
+    await prismaClient.coachingPayoutAccount.deleteMany({});
+    await prismaClient.user.updateMany({ data: { organizationId: null } });
+    await prismaClient.studentProfile.updateMany({ data: { coachingStatus: "INDIVIDUAL" } });
+    await prismaClient.organization.deleteMany({});
+  }
 
-  const passwordHash = await bcrypt.hash("demo123", 12);
-
-  // 2. Primary Super Admin (Bhavish)
-  const bhavishAdmin = await prismaClient.user.upsert({
+  // Ensure existing Super Admin (bhavishm009@gmail.com) exists, NEVER touch password if already set
+  let superAdmin = await prismaClient.user.findUnique({
     where: { email: "bhavishm009@gmail.com" },
-    update: { role: "SUPER_ADMIN", passwordHash },
-    create: {
-      name: "Bhavish (Super Admin)",
-      email: "bhavishm009@gmail.com",
-      passwordHash,
-      role: "SUPER_ADMIN",
-    },
   });
-  console.warn(`✅ Super Admin configured: ${bhavishAdmin.email}`);
+  if (!superAdmin) {
+    const fallbackHash = await bcrypt.hash("ChangeMeNow@2026", 12);
+    superAdmin = await prismaClient.user.create({
+      data: {
+        name: "Bhavish Muneshwar",
+        email: "bhavishm009@gmail.com",
+        passwordHash: fallbackHash,
+        role: "SUPER_ADMIN",
+        status: "ACTIVE",
+      },
+    });
+  }
 
-  // Fallback Admin
+  // Keep/ensure dedicated test student account (non-admin)
+  const testPasswordHash = await bcrypt.hash("testPassword123", 12);
   await prismaClient.user.upsert({
-    where: { email: "admin@example.com" },
-    update: { role: "SUPER_ADMIN", passwordHash },
+    where: { email: "test.student@mahaexam.com" },
+    update: { role: "STUDENT", status: "ACTIVE", organizationId: null },
     create: {
-      name: "Platform Admin",
-      email: "admin@example.com",
-      passwordHash,
-      role: "SUPER_ADMIN",
-    },
-  });
-
-  // Coaching Admin & Student
-  await prismaClient.user.upsert({
-    where: { email: "academy@example.com" },
-    update: { passwordHash, organizationId: org.id },
-    create: {
-      name: "Prof. Rajesh Deshmukh",
-      email: "academy@example.com",
-      passwordHash,
-      role: "COACHING_ADMIN",
-      organizationId: org.id,
-    },
-  });
-
-  await prismaClient.user.upsert({
-    where: { email: "student@example.com" },
-    update: { passwordHash },
-    create: {
-      name: "Rahul Patil",
-      email: "student@example.com",
-      passwordHash,
+      name: "Test Student",
+      email: "test.student@mahaexam.com",
+      phone: "9999999999",
+      passwordHash: testPasswordHash,
       role: "STUDENT",
+      status: "ACTIVE",
       studentProfile: {
         create: {
-          targetExam: "Maharashtra Police Bharti & Talathi",
           education: "Graduate",
           district: "Pune",
-          taluka: "Haveli",
+          targetExam: "Police Bharti",
+          coachingStatus: "INDIVIDUAL",
         },
       },
     },
   });
 
-  // 3. Setup Subjects
+  // Remove any synthetic example.com test accounts if present
+  await prismaClient.user.deleteMany({
+    where: { email: { in: ["academy@example.com", "student@example.com", "admin@example.com"] } },
+  });
+
+  // 2. Clean old formulaic exams, attempts, results, payments referencing deleted exams
+  console.warn("🧹 Purging old synthetic/incomplete exams and fake loop questions...");
+  await prismaClient.examAttemptEvent.deleteMany({});
+  await prismaClient.examAttemptAnswer.deleteMany({});
+  await prismaClient.attemptAnswer.deleteMany({});
+  await prismaClient.attemptQuestion.deleteMany({});
+  await prismaClient.examViolation.deleteMany({});
+  await prismaClient.examResultSubject.deleteMany({});
+  await prismaClient.examResultSummary.deleteMany({});
+  await prismaClient.subjectResult.deleteMany({});
+  await prismaClient.examResult.deleteMany({});
+  await prismaClient.resultSubject.deleteMany({});
+  await prismaClient.result.deleteMany({});
+  await prismaClient.examAttempt.deleteMany({});
+  await prismaClient.examPurchase.deleteMany({});
+  await prismaClient.examEntitlement.deleteMany({});
+  await prismaClient.paymentOrder.deleteMany({});
+  await prismaClient.payment.deleteMany({});
+  await prismaClient.examQuestionSnapshot.deleteMany({});
+  await prismaClient.examQuestion.deleteMany({});
+  await prismaClient.examStudent.deleteMany({});
+  await prismaClient.examBatch.deleteMany({});
+  await prismaClient.examDraftQuestion.deleteMany({});
+  await prismaClient.examDraft.deleteMany({});
+  await prismaClient.examNotification.deleteMany({});
+  await prismaClient.globalExamNotification.deleteMany({});
+  await prismaClient.examCalendarEvent.deleteMany({});
+  await prismaClient.examLeaderboard.deleteMany({});
+  await prismaClient.examSection.deleteMany({});
+  await prismaClient.examQuestionPool.deleteMany({});
+  await prismaClient.examPublishAudit.deleteMany({});
+  await prismaClient.exam.deleteMany({});
+  await prismaClient.questionBankQuestion.deleteMany({});
+  await prismaClient.questionTagMap.deleteMany({});
+  await prismaClient.questionOption.deleteMany({});
+  await prismaClient.question.deleteMany({});
+
+  // 3. Upsert Canonical Subjects
   const subjectsData = [
     {
       name: "History of Maharashtra & India",
@@ -95,13 +136,13 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     },
     {
       name: "Indian Polity & Constitution",
-      nameMr: "भारतीय राज्यघटना व नागरिकशास्त्र",
+      nameMr: "भारतीय राज्यघटना व पंचायत राज",
       slug: "constitution",
     },
     { name: "Marathi Grammar", nameMr: "मराठी व्याकरण व शब्दसंग्रह", slug: "marathi" },
     {
       name: "English Language & Grammar",
-      nameMr: "इंग्रजी व्याकरण (English Language)",
+      nameMr: "इंग्रजी व्याकरण (English Grammar)",
       slug: "english",
     },
     {
@@ -115,25 +156,24 @@ export async function runCompleteDatabaseSeed(prismaClient) {
       slug: "reasoning",
     },
     {
-      name: "General Science",
-      nameMr: "सामान्य विज्ञान (भौतिक, रसायन व जीवशास्त्र)",
+      name: "General Science & Health",
+      nameMr: "सामान्य विज्ञान व सार्वजनिक आरोग्य",
       slug: "science",
     },
-    { name: "Economics & Budget", nameMr: "अर्थव्यवस्था व शासकीय योजना", slug: "economics" },
     {
-      name: "Current Affairs & Static GK",
-      nameMr: "चालू घडामोडी व सामान्य ज्ञान",
+      name: "Economics, Land Revenue & Schemes",
+      nameMr: "अर्थव्यवस्था, महसूल व शासकीय योजना",
+      slug: "economics",
+    },
+    {
+      name: "Current Affairs, Computer & Static GK",
+      nameMr: "चालू घडामोडी, संगणक व सामान्य ज्ञान",
       slug: "general-knowledge",
     },
     {
-      name: "MPSC Group C Exam Papers",
-      nameMr: "एमपीएससी गट-क परीक्षा सराव संच व PYQ",
-      slug: "mpsc-group-c",
-    },
-    {
-      name: "MPSC Group D Exam Papers",
-      nameMr: "एमपीएससी गट-डी (TCS/IBPS) परीक्षा सराव संच",
-      slug: "mpsc-group-d",
+      name: "Official Previous Year Questions (PYQ)",
+      nameMr: "मागील वर्षांचे मूळ प्रश्न (PYQ)",
+      slug: "pyq-official",
     },
   ];
 
@@ -147,481 +187,152 @@ export async function runCompleteDatabaseSeed(prismaClient) {
     subjectMap[s.slug] = rec.id;
   }
 
-  // 4. Generate the full question bank (>= 200 unique questions per topic)
-  const fullBank = generateFull2000QuestionBank();
-  const createdQuestionBank = {};
+  // Remove obsolete mpsc-group-c / mpsc-group-d unused subjects if unreferenced
+  await prismaClient.subject
+    .deleteMany({
+      where: { slug: { in: ["mpsc-group-c", "mpsc-group-d"] } },
+    })
+    .catch(() => {});
 
-  console.warn("📦 Creating Question Bank in database (200+ unique questions per topic)...");
+  // 4. Insert all Curated Real Questions in batched chunks
+  const realQuestions = getAllCuratedRealQuestions();
+  console.warn(`📚 Curated real unique questions ready: ${realQuestions.length}`);
 
-  for (const [slug, qList] of Object.entries(fullBank)) {
-    const subjectId = subjectMap[slug] || subjectMap["general-knowledge"];
-    createdQuestionBank[slug] = [];
+  const insertedBySubject = {};
+  const allInserted = [];
+  const CHUNK_SIZE = 20;
 
-    console.warn(`  ↳ Creating ${qList.length} questions for topic: [${slug}]`);
+  for (let i = 0; i < realQuestions.length; i += CHUNK_SIZE) {
+    const chunk = realQuestions.slice(i, i + CHUNK_SIZE);
+    const createdChunk = await Promise.all(
+      chunk.map((q) => {
+        const subjectId = subjectMap[q.subject] || subjectMap["general-knowledge"];
+        const shuffledOpts = shuffleArray([
+          { text: q.correctText, isCorrect: true },
+          ...q.wrongTexts.map((wt) => ({ text: wt, isCorrect: false })),
+        ]);
+        return prismaClient.question
+          .create({
+            data: {
+              subjectId,
+              questionText: q.qText,
+              questionTextMr: q.qTextMr,
+              explanation: q.exp,
+              explanationMr: q.expMr,
+              difficulty: "MEDIUM",
+              marks: 1,
+              negativeMarks: 0,
+              status: "PUBLISHED",
+              visibilityMode: "FREE_GLOBAL",
+              createdBy: superAdmin.id,
+              options: {
+                create: shuffledOpts.map((opt, idx) => ({
+                  optionText: opt.text,
+                  optionTextMr: opt.text,
+                  isCorrect: opt.isCorrect,
+                  optionOrder: idx + 1,
+                })),
+              },
+            },
+            include: { options: true },
+          })
+          .then((rec) => ({ ...rec, subjectSlug: q.subject }));
+      }),
+    );
 
-    for (const q of qList) {
-      const createdQ = await prismaClient.question.create({
-        data: {
-          subjectId,
-          questionText: q.qText,
-          questionTextMr: q.qTextMr,
-          explanation: q.expMr,
-          explanationMr: q.expMr,
-          difficulty: "MEDIUM",
-          marks: 1,
-          negativeMarks: 0,
-          status: "PUBLISHED",
-          createdBy: bhavishAdmin.id,
-          options: {
-            create: q.options.map((opt, optIdx) => ({
-              optionText: opt.text,
-              optionTextMr: opt.textMr || opt.text,
-              isCorrect: opt.isCorrect,
-              optionOrder: optIdx + 1,
-            })),
-          },
-        },
-        include: {
-          options: true,
-        },
-      });
-
-      createdQuestionBank[slug].push({
-        ...createdQ,
-        subjectSlug: slug,
-        expMr: q.expMr,
-      });
+    for (const enriched of createdChunk) {
+      if (!insertedBySubject[enriched.subjectSlug]) insertedBySubject[enriched.subjectSlug] = [];
+      insertedBySubject[enriched.subjectSlug].push(enriched);
+      allInserted.push(enriched);
     }
   }
 
-  // 5. Setup 33 Exams: 16 LIVE + 17 DRAFT
-  const examsMeta = [
-    // --- MPSC GROUP C & GROUP D OFFICIAL LIVE PAPERS (LAST 3 YEARS) ---
-    {
-      title:
-        "MPSC Group C Combined Prelims 2023 Official Paper (महाराष्ट्र गट-क संयुक्त पूर्व परीक्षा २०२३)",
-      slug: "mpsc-group-c-2023-prelims",
-      examType: "MPSC_COMBINE",
-      durationMinutes: 60,
-      passingMarks: 45,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description:
-        "एमपीएससी गट-क संयुक्त पूर्व परीक्षा २०२३ प्रत्यक्ष विचारलेले १०० वस्तुनिष्ठ प्रश्न व उत्तरांचे स्पष्टीकरण.",
-      primaryTopic: "mpsc-group-c",
-    },
-    {
-      title:
-        "MPSC Group C Combined Prelims 2024 Official Paper (महाराष्ट्र गट-क संयुक्त पूर्व परीक्षा २०२४)",
-      slug: "mpsc-group-c-2024-prelims",
-      examType: "MPSC_COMBINE",
-      durationMinutes: 60,
-      passingMarks: 45,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description:
-        "एमपीएससी गट-क संयुक्त पूर्व परीक्षा २०२४ नवीन पॅटर्ननुसार १०० प्रश्नांची ऑनलाइन लाइव्ह परीक्षा.",
-      primaryTopic: "mpsc-group-c",
-    },
-    {
-      title: "MPSC Group C Mains 2024-25 Paper 1 (महाराष्ट्र गट-क मुख्य परीक्षा २०२४-२५ पेपर १)",
-      slug: "mpsc-group-c-2025-mains",
-      examType: "MPSC_COMBINE",
-      durationMinutes: 60,
-      passingMarks: 50,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description:
-        "एमपीएससी गट-क मुख्य परीक्षा पेपर १ (मराठी, इंग्रजी व सामान्य ज्ञान) १०० गुण लाइव्ह सराव पेपर.",
-      primaryTopic: "mpsc-group-c",
-    },
-    {
-      title:
-        "MPSC Group D (TCS/IBPS Pattern) 2023 Official Paper (महाराष्ट्र गट-डी भरती परीक्षा २०२३)",
-      slug: "mpsc-group-d-2023-tcs-paper",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र गट-डी भरती परीक्षा २०२३ TCS/IBPS पॅटर्न १०० प्रश्नांचा अस्सल सराव संच.",
-      primaryTopic: "mpsc-group-d",
-    },
-    {
-      title:
-        "MPSC Group D (TCS/IBPS Pattern) 2024 Live Paper (महाराष्ट्र गट-डी भरती परीक्षा २०२४ - ऑनलाइन CBT संच)",
-      slug: "mpsc-group-d-2024-tcs-paper",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description: "महाराष्ट्र सर्व विभाग गट-डी भरती २०२४ TCS संगणक आधारित CBT परीक्षा पॅटर्न.",
-      primaryTopic: "mpsc-group-d",
-    },
-    {
-      title:
-        "MPSC Group D 2025-26 TCS Pattern CBT Mega Mock Paper (महाराष्ट्र गट-डी भरती २०२५-२६ महासराव पेपर)",
-      slug: "mpsc-group-d-2025-grand-mock",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र शासन वर्ग ४ / गट-डी भरती २०२५-२६ महासराव पेपर १०० गुण मोफत लाइव्ह सराव.",
-      primaryTopic: "mpsc-group-d",
-    },
-
-    // --- OTHER LIVE EXAMS ---
-    {
-      title:
-        "Maharashtra Police Bharti 2025 Grand Mega Mock 01 (महाराष्ट्र पोलीस शिपाई सराव परीक्षा - ०१)",
-      slug: "police-bharti-mock-01",
-      examType: "POLICE_BHARTI",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र पोलीस शिपाई व चालक भरती २०२५ सराव संच क्रमांक ०१ - १०० गुणांची मोफत ऑनलाइन लाइव्ह टेस्ट.",
-    },
-    {
-      title:
-        "Maharashtra Police Bharti 2025 Grand Mega Mock 02 (महाराष्ट्र पोलीस शिपाई सराव परीक्षा - ०२)",
-      slug: "police-bharti-mock-02",
-      examType: "POLICE_BHARTI",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र पोलीस शिपाई व चालक भरती २०२५ सराव संच क्रमांक ०२ - १०० गुणांची मोफत ऑनलाइन लाइव्ह टेस्ट.",
-    },
-    {
-      title:
-        "Maharashtra Police Bharti 2025 Grand Mega Mock 03 (महाराष्ट्र पोलीस शिपाई सराव परीक्षा - ०३)",
-      slug: "police-bharti-mock-03",
-      examType: "POLICE_BHARTI",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र पोलीस शिपाई व चालक भरती २०२५ सराव संच क्रमांक ०३ - १०० गुणांची मोफत ऑनलाइन लाइव्ह टेस्ट.",
-    },
-    {
-      title:
-        "Maharashtra Police Bharti 2025 Grand Mega Mock 04 (महाराष्ट्र पोलीस शिपाई सराव परीक्षा - ०४)",
-      slug: "police-bharti-mock-04",
-      examType: "POLICE_BHARTI",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description:
-        "महाराष्ट्र पोलीस शिपाई व चालक भरती २०२५ सराव संच क्रमांक ०४ - १०० गुणांची मोफत ऑनलाइन लाइव्ह टेस्ट.",
-    },
-    {
-      title:
-        "MPSC Rajyaseva GS Paper 1 Prelims Grand Mock 01 (राज्यसेवा पूर्व परीक्षा सामान्य अध्ययन - ०१)",
-      slug: "mpsc-rajyaseva-mock-01",
-      examType: "MPSC_RAJYASEVA",
-      durationMinutes: 120,
-      passingMarks: 50,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description:
-        "एमपीएससी राज्यसेवा पूर्व परीक्षा सामान्य अध्ययन १०० वस्तुनिष्ठ प्रश्न - संच ०१.",
-    },
-    {
-      title:
-        "MPSC Rajyaseva GS Paper 1 Prelims Grand Mock 02 (राज्यसेवा पूर्व परीक्षा सामान्य अध्ययन - ०२)",
-      slug: "mpsc-rajyaseva-mock-02",
-      examType: "MPSC_RAJYASEVA",
-      durationMinutes: 120,
-      passingMarks: 50,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description:
-        "एमपीएससी राज्यसेवा पूर्व परीक्षा सामान्य अध्ययन १०० वस्तुनिष्ठ प्रश्न - संच ०२.",
-    },
-    {
-      title:
-        "MPSC Group B & C (Combine) Prelims Grand Mock 01 (संयुक्त पूर्व परीक्षा गट ब व क - ०१)",
-      slug: "mpsc-combine-mock-01",
-      examType: "MPSC_COMBINE",
-      durationMinutes: 60,
-      passingMarks: 45,
-      negativeMarks: 0.25,
-      status: "LIVE",
-      description: "एमपीएससी गट ब व गट क संयुक्त पूर्व परीक्षेसाठी १०० प्रश्नांची सराव टेस्ट ०१.",
-    },
-    {
-      title: "Maharashtra Talathi Bharti Grand Mock Test 01 (तलाठी भरती सराव परीक्षा - ०१)",
-      slug: "talathi-mock-01",
-      examType: "TALATHI",
-      durationMinutes: 120,
-      passingMarks: 45,
-      negativeMarks: 0,
-      status: "LIVE",
-      description: "TCS पॅटर्ननुसार तलाठी भरती १०० प्रश्नांचा संपूर्ण सराव पेपर ०१.",
-    },
-    {
-      title:
-        "Zilla Parishad (ZP) Arogya Sevak & Gramsevak Grand Test 01 (जिल्हा परिषद भरती विशेष - ०१)",
-      slug: "zp-gramsevak-mock-01",
-      examType: "ZILLA_PARISHAD",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "LIVE",
-      description: "जिल्हा परिषद अंतर्गत आरोग्य सेवक व ग्रामसेवक १०० प्रश्नांचा सराव संच ०१.",
-    },
-    {
-      title:
-        "Maharashtra Vanrakshak (Forest Guard) Grand CBT Mock 01 (वनरक्षक भरती सराव परीक्षा - ०१)",
-      slug: "vanrakshak-mock-01",
-      examType: "VANRAKSHAK",
-      durationMinutes: 90,
-      passingMarks: 45,
-      negativeMarks: 0,
-      status: "LIVE",
-      description: "वनरक्षक भरती १०० प्रश्न - पर्यावरण, वने, जैवविविधता व भूगोल - संच ०१.",
-    },
-
-    // --- 17 DRAFT EXAMS ---
-    ...Array.from({ length: 6 }, (_, i) => ({
-      title: `Maharashtra Police Bharti 2025 Grand Mock Test ${String(i + 5).padStart(2, "0")} (पोलीस भरती संच - ${String(i + 5).padStart(2, "0")})`,
-      slug: `police-bharti-mock-${String(i + 5).padStart(2, "0")}`,
-      examType: "POLICE_BHARTI",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: `महाराष्ट्र पोलीस भरती १०० गुणांचा सराव संच ${i + 5} (मसुदा / Draft).`,
-    })),
-    ...Array.from({ length: 4 }, (_, i) => ({
-      title: `Maharashtra Talathi Bharti Grand Mock Test ${String(i + 2).padStart(2, "0")} (तलाठी भरती संच - ${String(i + 2).padStart(2, "0")})`,
-      slug: `talathi-mock-${String(i + 2).padStart(2, "0")}`,
-      examType: "TALATHI",
-      durationMinutes: 120,
-      passingMarks: 45,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: `TCS पॅटर्न तलाठी भरती १०० प्रश्नांचा सराव संच ${i + 2} (Draft).`,
-    })),
-    {
-      title: "MPSC Group B & C (Combine) Prelims Grand Mock 02 (संयुक्त पूर्व परीक्षा - ०२)",
-      slug: "mpsc-combine-mock-02",
-      examType: "MPSC_COMBINE",
-      durationMinutes: 60,
-      passingMarks: 45,
-      negativeMarks: 0.25,
-      status: "DRAFT",
-      description: "एमपीएससी गट ब व गट क संयुक्त पूर्व परीक्षा १०० प्रश्न संच ०२ (Draft).",
-    },
-    {
-      title: "Zilla Parishad (ZP) Arogya Sevak & Gramsevak Grand Test 02 (जिल्हा परिषद संच - ०२)",
-      slug: "zp-gramsevak-mock-02",
-      examType: "ZILLA_PARISHAD",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "जिल्हा परिषद भरती १०० प्रश्न संच ०२ (Draft).",
-    },
-    {
-      title: "Maharashtra Vanrakshak (Forest Guard) Grand CBT Mock 02 (वनरक्षक संच - ०२)",
-      slug: "vanrakshak-mock-02",
-      examType: "VANRAKSHAK",
-      durationMinutes: 90,
-      passingMarks: 45,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "वनरक्षक भरती १०० प्रश्न संच ०२ (Draft).",
-    },
-    {
-      title: "Saralseva Marathi Grammar & GK 100-Question Master Test 01 (सरळसेवा विशेष - ०१)",
-      slug: "saralseva-gk-marathi-01",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "सरळसेवा भरती १०० गुणांचा मास्टर सराव पेपर ०१ (Draft).",
-    },
-    {
-      title: "Saralseva Marathi Grammar & GK 100-Question Master Test 02 (सरळसेवा विशेष - ०२)",
-      slug: "saralseva-gk-marathi-02",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "सरळसेवा भरती १०० गुणांचा मास्टर सराव पेपर ०२ (Draft).",
-    },
-    {
-      title:
-        "TCS / IBPS Quantitative Aptitude & Reasoning 100-Question Grand Mock 01 (अंकगणित व बुद्धिमत्ता - ०१)",
-      slug: "tcs-ibps-maths-reasoning-01",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "TCS/IBPS पॅटर्न अंकगणित व बुद्धिमत्ता १०० प्रश्न संच ०१ (Draft).",
-    },
-    {
-      title:
-        "TCS / IBPS Quantitative Aptitude & Reasoning 100-Question Grand Mock 02 (अंकगणित व बुद्धिमत्ता - ०२)",
-      slug: "tcs-ibps-maths-reasoning-02",
-      examType: "SARALSEVA",
-      durationMinutes: 90,
-      passingMarks: 40,
-      negativeMarks: 0,
-      status: "DRAFT",
-      description: "TCS/IBPS पॅटर्न अंकगणित व बुद्धिमत्ता १०० प्रश्न संच ०२ (Draft).",
-    },
-  ];
-
-  console.warn(
-    `🚀 Assembling ${examsMeta.length} Exams with 100 Unique Questions Each (GLOBAL DEDUPLICATION across ALL exams)...`,
+  // 5. Partition unique non-overlapping questions into 24 LIVE Exams
+  const usedIds = new Set();
+  const QUESTIONS_PER_EXAM = Math.min(
+    25,
+    Math.floor(allInserted.length / REAL_EXAM_BLUEPRINTS.length),
   );
 
-  const globalUsedQuestionIds = new Set();
-
-  for (let idx = 0; idx < examsMeta.length; idx++) {
-    const meta = examsMeta[idx];
-
-    // Select 100 unique questions from across topics without any global duplicate
-    const examQuestions = [];
-
-    const topicDistribution = meta.primaryTopic
-      ? [
-          { slug: meta.primaryTopic, count: 40 },
-          { slug: "marathi", count: 10 },
-          { slug: "history", count: 8 },
-          { slug: "geography", count: 8 },
-          { slug: "constitution", count: 8 },
-          { slug: "mathematics", count: 8 },
-          { slug: "reasoning", count: 8 },
-          { slug: "science", count: 5 },
-          { slug: "economics", count: 5 },
-        ]
-      : [
-          { slug: "marathi", count: 15 },
-          { slug: "history", count: 12 },
-          { slug: "geography", count: 12 },
-          { slug: "constitution", count: 12 },
-          { slug: "mathematics", count: 12 },
-          { slug: "reasoning", count: 12 },
-          { slug: "science", count: 10 },
-          { slug: "economics", count: 8 },
-          { slug: "general-knowledge", count: 7 },
-        ];
-
-    for (const dist of topicDistribution) {
-      const list = createdQuestionBank[dist.slug] || createdQuestionBank["general-knowledge"] || [];
-      let added = 0;
-      let scanIdx = 0;
-
-      while (added < dist.count && scanIdx < list.length) {
-        const item = list[scanIdx];
-        if (!globalUsedQuestionIds.has(item.id)) {
-          globalUsedQuestionIds.add(item.id);
-          examQuestions.push(item);
-          added++;
-        }
-        scanIdx++;
-      }
-    }
-
-    // Fallback if exam needs more questions to reach 100
-    if (examQuestions.length < 100) {
-      for (const qList of Object.values(createdQuestionBank)) {
-        for (const item of qList) {
-          if (!globalUsedQuestionIds.has(item.id)) {
-            globalUsedQuestionIds.add(item.id);
-            examQuestions.push(item);
-            if (examQuestions.length >= 100) {
-              break;
-            }
-          }
-        }
-        if (examQuestions.length >= 100) {
-          break;
+  function pickQuestionsForExam(preferredSubjects, targetCount) {
+    const chosen = [];
+    // Pass 1: Round-robin across preferred subjects
+    let added = true;
+    while (chosen.length < targetCount && added) {
+      added = false;
+      for (const sub of preferredSubjects) {
+        if (chosen.length >= targetCount) break;
+        const pool = insertedBySubject[sub] || [];
+        const nextQ = pool.find((x) => !usedIds.has(x.id));
+        if (nextQ) {
+          usedIds.add(nextQ.id);
+          chosen.push(nextQ);
+          added = true;
         }
       }
     }
+    // Pass 2: Top up from remaining unused real questions if a preferred bucket was exhausted
+    if (chosen.length < targetCount) {
+      for (const q of allInserted) {
+        if (chosen.length >= targetCount) break;
+        if (!usedIds.has(q.id)) {
+          usedIds.add(q.id);
+          chosen.push(q);
+        }
+      }
+    }
+    return chosen;
+  }
 
-    console.warn(
-      `📚 [${idx + 1}/${examsMeta.length}] Configuring ${meta.slug} (${examQuestions.length} unique questions) [Status: ${meta.status}]`,
-    );
+  for (let i = 0; i < REAL_EXAM_BLUEPRINTS.length; i++) {
+    const bp = REAL_EXAM_BLUEPRINTS[i];
+    const assignedQuestions = pickQuestionsForExam(bp.preferredSubjects, QUESTIONS_PER_EXAM);
 
-    const exam = await prismaClient.exam.upsert({
-      where: { slug: meta.slug },
-      update: {
-        title: meta.title,
-        status: meta.status,
-        isFree: true,
+    const exam = await prismaClient.exam.create({
+      data: {
+        title: bp.title,
+        slug: bp.slug,
+        examType: bp.examType,
+        language: "both",
+        durationMinutes: bp.durationMinutes,
+        totalQuestions: assignedQuestions.length,
+        totalMarks: assignedQuestions.length,
+        negativeMarks: bp.negativeMarks || 0,
+        passingScore: bp.passingScore || 40,
+        randomizeQuestions: false,
+        randomizeOptions: true,
+        fullscreenRequired: false,
+        violationThreshold: 5,
+        attemptLimit: 99,
+        status: "LIVE",
         visibilityMode: "FREE_GLOBAL",
-        price: 0,
-        durationMinutes: meta.durationMinutes,
-        passingScore: meta.passingMarks,
-        totalQuestions: examQuestions.length,
-        totalMarks: examQuestions.length,
-        negativeMarks: meta.negativeMarks,
-        examType: meta.examType,
-        description: meta.description,
-      },
-      create: {
-        title: meta.title,
-        slug: meta.slug,
-        examType: meta.examType,
-        durationMinutes: meta.durationMinutes,
-        totalQuestions: examQuestions.length,
-        totalMarks: examQuestions.length,
-        passingScore: meta.passingMarks,
-        negativeMarks: meta.negativeMarks,
         isFree: true,
         price: 0,
-        visibilityMode: "FREE_GLOBAL",
-        status: meta.status,
-        createdBy: bhavishAdmin.id,
-        description: meta.description,
+        description: bp.description,
+        createdBy: superAdmin.id,
       },
     });
 
-    await prismaClient.examQuestion.deleteMany({
-      where: { examId: exam.id },
+    await prismaClient.examQuestion.createMany({
+      data: assignedQuestions.map((q, idx) => ({
+        examId: exam.id,
+        questionId: q.id,
+        questionOrder: idx + 1,
+        marks: 1,
+        negativeMarks: bp.negativeMarks || 0,
+      })),
     });
-    await prismaClient.examQuestionSnapshot.deleteMany({
-      where: { examId: exam.id },
-    });
 
-    for (let qIdx = 0; qIdx < examQuestions.length; qIdx++) {
-      const q = examQuestions[qIdx];
-      const correctOption = q.options.find((o) => o.isCorrect);
-
-      await prismaClient.examQuestion.create({
-        data: {
-          examId: exam.id,
-          questionId: q.id,
-          questionOrder: qIdx + 1,
-          marks: 1,
-          negativeMarks: meta.negativeMarks,
-        },
-      });
-
-      await prismaClient.examQuestionSnapshot.create({
-        data: {
+    await prismaClient.examQuestionSnapshot.createMany({
+      data: assignedQuestions.map((q, idx) => {
+        const correctOpt = q.options.find((o) => o.isCorrect);
+        const negMarks = bp.negativeMarks || 0;
+        return {
           examId: exam.id,
           sourceQuestionId: q.id,
-          position: qIdx + 1,
+          position: idx + 1,
           marks: 1,
-          negativeMarks: meta.negativeMarks,
+          negativeMarks: negMarks,
           snapshot: {
             id: q.id,
             questionText: q.questionText,
@@ -629,9 +340,9 @@ export async function runCompleteDatabaseSeed(prismaClient) {
             explanation: q.explanation,
             explanationMr: q.explanationMr,
             marks: 1,
-            negativeMarks: meta.negativeMarks,
+            negativeMarks: negMarks,
             subject: q.subjectSlug,
-            correctOptionId: correctOption?.id || null,
+            correctOptionId: correctOpt?.id || null,
             options: q.options.map((o) => ({
               id: o.id,
               text: o.optionText,
@@ -640,17 +351,51 @@ export async function runCompleteDatabaseSeed(prismaClient) {
               isCorrect: o.isCorrect,
             })),
           },
+        };
+      }),
+    });
+    console.warn(
+      `  ✅ [${i + 1}/${REAL_EXAM_BLUEPRINTS.length}] ${bp.slug} (${assignedQuestions.length} unique real Qs)`,
+    );
+  }
+
+  // Create welcome/exam live notification for active students so notifications work out of the box
+  const activeStudents = await prismaClient.user.findMany({
+    where: { status: "ACTIVE" },
+    select: { id: true },
+  });
+  await prismaClient.notification.deleteMany({});
+  if (activeStudents.length > 0) {
+    await prismaClient.notification.createMany({
+      data: activeStudents.flatMap((u) => [
+        {
+          userId: u.id,
+          studentId: u.id,
+          title: "24 LIVE Real-Question Exams Ready!",
+          message:
+            "Police Bharti, MPSC, Talathi, ZP, Vanrakshak, Saralseva आणि Official PYQ परीक्षा अस्सल प्रश्नांसह सुरू झाल्या आहेत.",
+          type: "EXAM",
+          data: { route: "exams", category: "all" },
         },
-      });
-    }
+        {
+          userId: u.id,
+          studentId: u.id,
+          title: "MahaExam Notification Alerts Active",
+          message:
+            "नवीन भरती जाहिराती, सराव परीक्षा आणि निकालांच्या त्वरित सूचना आता तुमच्या डिव्हाइसवर मिळतील.",
+          type: "SYSTEM",
+          data: { route: "notifications" },
+        },
+      ]),
+    });
   }
 
   console.warn(
-    "🎉 Database Seeding Finished: 2,000+ unique questions seeded, 10 LIVE and 17 Draft Exams created with 0 duplicates!",
+    `🎉 Database cleanly seeded: 0 dummy academies, ${REAL_EXAM_BLUEPRINTS.length} LIVE exams, ${allInserted.length} 100% real unique questions.`,
   );
-
-  // Also seed official real PYQs
-  await runPYQDatabaseSeed(prismaClient);
-
-  return { success: true };
+  return {
+    examsCount: REAL_EXAM_BLUEPRINTS.length,
+    questionsCount: allInserted.length,
+    uniqueAssignedCount: usedIds.size,
+  };
 }

@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 
 export async function POST(request) {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE)?.value;
-    const s = await verifySessionToken(token);
+    const s = await getSessionFromRequest(request);
     let userId = s?.sub || null;
 
     if (!userId) {

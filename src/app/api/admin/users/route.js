@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { listUsers, updateUserStatus } from "@/lib/admin-service";
 
-export async function GET() {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+export async function GET(request) {
+  const s = await getSessionFromRequest(request);
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -15,7 +14,7 @@ export async function GET() {
 
 export async function POST(request) {
   try {
-    const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    const s = await getSessionFromRequest(request);
     if (!s || s.role !== "SUPER_ADMIN") {
       return NextResponse.json(
         { error: "Forbidden: Super Admin access required" },
@@ -103,20 +102,41 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest(request);
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const { id, status } = await request.json();
-  if (!["ACTIVE", "SUSPENDED", "PENDING"].includes(status)) {
+  const { id, status, role } = await request.json();
+  if (!id) {
+    return NextResponse.json({ error: "User ID is required" }, { status: 400 });
+  }
+  const target = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+  if (
+    target?.email === "bhavishm009@gmail.com" &&
+    (status === "SUSPENDED" || (role && role !== "SUPER_ADMIN"))
+  ) {
+    return NextResponse.json({ error: "Primary Super Admin cannot be modified" }, { status: 403 });
+  }
+  if (status && !["ACTIVE", "SUSPENDED", "INVITED", "PENDING"].includes(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 422 });
   }
-  return NextResponse.json({ user: await updateUserStatus(id, status) });
+  if (role && !["STUDENT", "TEACHER", "COACHING_ADMIN", "SUPER_ADMIN"].includes(role)) {
+    return NextResponse.json({ error: "Invalid role" }, { status: 422 });
+  }
+  const updated = await prisma.user.update({
+    where: { id },
+    data: {
+      ...(status ? { status } : {}),
+      ...(role ? { role } : {}),
+    },
+    select: { id: true, name: true, email: true, role: true, status: true },
+  });
+  return NextResponse.json({ user: updated });
 }
 
 export async function DELETE(request) {
   try {
-    const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    const s = await getSessionFromRequest(request);
     if (!s || s.role !== "SUPER_ADMIN") {
       return NextResponse.json(
         { error: "Forbidden: Super Admin access required" },

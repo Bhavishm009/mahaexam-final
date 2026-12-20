@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { cookies, headers } from "next/headers";
 
 const secret = new TextEncoder().encode(
   process.env.AUTH_SECRET ||
@@ -6,6 +7,36 @@ const secret = new TextEncoder().encode(
     "mahaexam-super-secret-jwt-key-for-local-development-2026",
 );
 const COOKIE = process.env.AUTH_COOKIE_NAME || "mahaexam_session";
+
+export async function getSessionFromRequest(request) {
+  let token = null;
+  try {
+    if (request?.headers) {
+      const authHeader = request.headers.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        token = authHeader.slice(7).trim();
+      }
+    }
+    if (!token) {
+      const hdrs = await headers();
+      const authHeader = hdrs.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        token = authHeader.slice(7).trim();
+      }
+    }
+  } catch {}
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token =
+        cookieStore.get(COOKIE)?.value ||
+        cookieStore.get("mahaexam_session")?.value ||
+        cookieStore.get("maha_exam_session")?.value ||
+        null;
+    } catch {}
+  }
+  return verifySessionToken(token);
+}
 
 export async function createSessionToken(user) {
   const userId = user.id || user.sub;

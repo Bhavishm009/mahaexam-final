@@ -12,6 +12,8 @@ const eslintConfig = [
       "public/**",
       "prisma/migrations/**",
       "scripts/**",
+      "apps/mobile/**",
+      "packages/**",
     ],
   },
   {

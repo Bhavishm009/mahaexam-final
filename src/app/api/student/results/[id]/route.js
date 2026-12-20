@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isExamAnswerKeyReleased } from "@/lib/exam-access-service";
 
 export async function GET(request, { params }) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
-  if (!s || s.role !== "STUDENT") {
+  const s = await getSessionFromRequest(request);
+  if (!s || !["STUDENT", "SUPER_ADMIN", "COACHING_ADMIN", "TEACHER"].includes(s.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

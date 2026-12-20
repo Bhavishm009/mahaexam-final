@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { auth } from "@/auth";
 import { listStudentAvailableExams } from "@/lib/exam-access-service";
 
-export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE)?.value;
-  const s = await verifySessionToken(token);
+export const dynamic = "force-dynamic";
+
+export async function GET(request) {
+  const s = await getSessionFromRequest(request);
   let userId = s?.sub || null;
 
   if (!userId) {
