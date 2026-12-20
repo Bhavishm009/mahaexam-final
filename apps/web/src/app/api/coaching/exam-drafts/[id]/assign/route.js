@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { assignDraft } from "@/lib/exam-draft-service";
 import { prisma } from "@/lib/db";
 
 async function session() {
-  return verifySessionToken((await cookies()).get(COOKIE)?.value);
+  return getSessionFromRequest();
 }
 
 export async function GET() {

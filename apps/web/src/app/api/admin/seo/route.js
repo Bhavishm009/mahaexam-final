@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import {
   getAllSeoSettings,
   getSeoSettingForRoute,
@@ -10,7 +9,7 @@ import {
 } from "@/lib/seo-service";
 
 export async function GET(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || session.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -37,7 +36,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || session.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -86,7 +85,7 @@ export async function POST(req) {
 }
 
 export async function DELETE(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || session.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }

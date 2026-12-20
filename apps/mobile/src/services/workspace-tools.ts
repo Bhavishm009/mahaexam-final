@@ -1,6 +1,7 @@
 import {
   Activity,
   BarChart3,
+  Bell,
   BookOpen,
   Briefcase,
   Building2,
@@ -11,6 +12,7 @@ import {
   Globe,
   Layers3,
   Link,
+  Send,
   Settings,
   ShieldCheck,
   UserCheck,
@@ -28,8 +30,10 @@ export type ToolKey =
   | "analytics"
   | "payments"
   | "finance"
+  | "payouts"
   | "plans"
   | "seo"
+  | "broadcast"
   | "logs"
   | "releases"
   | "students"
@@ -49,8 +53,10 @@ export const toolLabels: Record<ToolKey, [string, string]> = {
   analytics: ["Analytics", "विश्लेषण"],
   payments: ["Payments", "पेमेंट्स"],
   finance: ["Finance", "आर्थिक माहिती"],
+  payouts: ["Payouts", "कोचिंग पेआउट्स"],
   plans: ["Plans", "योजना"],
   seo: ["SEO", "SEO"],
+  broadcast: ["Push broadcast", "पुश सूचना"],
   logs: ["Activity logs", "नोंदी"],
   releases: ["App releases", "अ‍ॅप आवृत्त्या"],
   students: ["Students", "विद्यार्थी"],
@@ -73,8 +79,10 @@ export function toolsForRole(role?: string): ToolKey[] {
       "analytics",
       "payments",
       "finance",
+      "payouts",
       "plans",
       "seo",
+      "broadcast",
       "logs",
       "releases",
     ];
@@ -106,8 +114,10 @@ export const toolIcons = {
   analytics: BarChart3,
   payments: CreditCard,
   finance: Wallet,
+  payouts: Send,
   plans: Settings,
   seo: Globe,
+  broadcast: Bell,
   logs: Activity,
   releases: ShieldCheck,
   students: Users,

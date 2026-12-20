@@ -3,6 +3,7 @@ import { Alert, RefreshControl, ScrollView, Text, TextInput, View } from "react-
 import { Building2 } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { api, type AcademySummary } from "../services/api";
+import { getCached, setCached } from "../services/cache";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 
 export function AcademyScreen() {
@@ -14,26 +15,42 @@ export function AcademyScreen() {
   const [loading, setLoading] = useState(false);
   const [joining, setJoining] = useState(false);
   const title = (en: string, mr: string) => (isMarathi ? mr : en);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const results = await Promise.allSettled([
-        api.fetchAcademyDirectory(),
-        token
-          ? api.fetchMyAcademies(token)
-          : Promise.resolve({ organizations: [] as AcademySummary[] }),
-      ]);
-      if (results[0].status === "fulfilled") setDirectory(results[0].value.academies);
-      if (results[1].status === "fulfilled") setMine(results[1].value.organizations);
-      const failed = results.find((r) => r.status === "rejected");
-      if (failed?.status === "rejected") setError(String(failed.reason));
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const load = useCallback(
+    async (force = false) => {
+      const dirKey = "academy_dir_v1";
+      const mineKey = `academy_mine:${token ? "auth" : "guest"}`;
+      const cachedDir = getCached<AcademySummary[]>(dirKey, 30_000);
+      const cachedMine = getCached<AcademySummary[]>(mineKey, 30_000);
+      if (cachedDir) setDirectory(cachedDir.value);
+      if (cachedMine) setMine(cachedMine.value);
+      if (cachedDir?.fresh && (!token || cachedMine?.fresh) && !force) return;
+      if (!cachedDir) setLoading(true);
+      setError("");
+      try {
+        const results = await Promise.allSettled([
+          api.fetchAcademyDirectory(),
+          token
+            ? api.fetchMyAcademies(token)
+            : Promise.resolve({ organizations: [] as AcademySummary[] }),
+        ]);
+        if (results[0].status === "fulfilled") {
+          setDirectory(results[0].value.academies);
+          setCached(dirKey, results[0].value.academies);
+        }
+        if (results[1].status === "fulfilled") {
+          setMine(results[1].value.organizations);
+          setCached(mineKey, results[1].value.organizations);
+        }
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed?.status === "rejected" && !cachedDir) setError(String(failed.reason));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [token],
+  );
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
   function join(value: string, name?: string) {
     if (!token || !value.trim() || joining) return;
@@ -52,7 +69,7 @@ export function AcademyScreen() {
             try {
               await api.joinAcademy(token, value);
               setCode("");
-              await load();
+              await load(true);
             } catch (e) {
               setError(e instanceof Error ? e.message : "Unable to join.");
             } finally {
@@ -66,7 +83,7 @@ export function AcademyScreen() {
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(true)} />}
     >
       <Text style={{ color: palette.foreground, fontSize: 24, fontWeight: "900" }}>
         {title("My academy", "माझी अकॅडेमी")}

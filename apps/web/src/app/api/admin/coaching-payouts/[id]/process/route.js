@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { processMarketplaceTransfer } from "@/lib/payout-service";
 import { prisma } from "@/lib/db";
 export async function POST(request, { params }) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

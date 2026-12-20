@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, Text } from "react-native";
 import { useApp } from "../context/AppContext";
 import { api } from "../services/api";
+import { getCached, setCached } from "../services/cache";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 
 type Payment = {
@@ -16,31 +17,47 @@ export function StudentInsightsScreen({ mode }: { mode: "insights" | "payments" 
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setError("");
-    try {
-      if (mode === "payments") {
-        const data = await api.workspaceRequest<{ payments: Payment[] }>(
-          token,
-          "/api/student/payments",
-        );
-        setPayments(data.payments || []);
-      } else await refreshResults();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load this page.");
-    } finally {
-      setLoading(false);
-    }
-  }, [mode, token, refreshResults]);
+  const load = useCallback(
+    async (force = false) => {
+      if (!token) return;
+      const cacheKey = "student_payments_v1";
+      const cached = mode === "payments" ? getCached<Payment[]>(cacheKey, 20_000) : null;
+      if (cached) {
+        setPayments(cached.value);
+        if (cached.fresh && !force) return;
+      } else if (mode === "payments" || !analytics) {
+        setLoading(true);
+      }
+      setError("");
+      try {
+        if (mode === "payments") {
+          const data = await api.workspaceRequest<{ payments: Payment[] }>(
+            token,
+            "/api/student/payments",
+          );
+          const list = data.payments || [];
+          setPayments(list);
+          setCached(cacheKey, list);
+        } else {
+          await refreshResults();
+        }
+      } catch (e) {
+        if (!cached) {
+          setError(e instanceof Error ? e.message : "Unable to load this page.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [analytics, mode, token, refreshResults],
+  );
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
   return (
     <ScrollView
       contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 12 }}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(true)} />}
     >
       <Text style={{ color: palette.foreground, fontSize: 24, fontWeight: "900" }}>
         {mode === "payments"
@@ -54,7 +71,7 @@ export function StudentInsightsScreen({ mode }: { mode: "insights" | "payments" 
       {!!error && (
         <ClayCard>
           <Text style={{ color: palette.danger }}>{error}</Text>
-          <ClayButton title="Retry" onPress={load} />
+          <ClayButton title="Retry" onPress={() => void load(true)} />
         </ClayCard>
       )}
       {mode === "payments" ? (

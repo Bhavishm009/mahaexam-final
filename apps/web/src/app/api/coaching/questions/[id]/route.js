@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 
 async function get() {
-  return verifySessionToken((await cookies()).get(COOKIE)?.value);
+  return getSessionFromRequest();
 }
 export async function PATCH(request, { params }) {
   const s = await get();
@@ -22,6 +21,7 @@ export async function PATCH(request, { params }) {
     data: {
       questionText: b.questionText,
       questionTextMr: b.questionTextMr || null,
+      explanation: b.explanation !== undefined ? b.explanation || null : q.explanation,
       difficulty: b.difficulty || q.difficulty,
       marks: Number(b.marks ?? q.marks),
       negativeMarks: Number(b.negativeMarks ?? q.negativeMarks),

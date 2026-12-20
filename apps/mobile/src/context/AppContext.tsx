@@ -19,6 +19,7 @@ import {
   type UserDto,
 } from "@mahaexam/shared";
 import { api } from "../services/api";
+import { clearAllCache } from "../services/cache";
 import { storage } from "../services/storage";
 import { notifyForAvailableUpdate, registerReleaseChecks } from "../services/update-check";
 import { DarkPalette, LightPalette, type ThemePalette } from "../theme/tokens";
@@ -282,6 +283,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const activeAttemptRef = useRef<ActiveAttemptState | null>(null);
   activeAttemptRef.current = activeAttempt;
+  const examsCountRef = useRef(0);
+  examsCountRef.current = exams.length;
+  const resultsCountRef = useRef(0);
+  resultsCountRef.current = results.length;
+  const notificationsCountRef = useRef(0);
+  notificationsCountRef.current = notifications.length;
+  const adminStatsRef = useRef<AdminStatsDto | null>(null);
+  adminStatsRef.current = adminStats;
 
   const isDark =
     themeMode === "DARK" ? true : themeMode === "LIGHT" ? false : systemScheme === "dark";
@@ -303,7 +312,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshExams = useCallback(async (overrideToken?: string | null) => {
-    setExamsLoading(true);
+    if (examsCountRef.current === 0) setExamsLoading(true);
     try {
       const authTok = overrideToken !== undefined ? overrideToken : tokenRef.current;
       const resp = await api.fetchExams("all", "", authTok);
@@ -328,7 +337,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshResults = useCallback(async () => {
     if (!token) return;
-    setResultsLoading(true);
+    if (resultsCountRef.current === 0) setResultsLoading(true);
     try {
       void api
         .fetchAnalytics(token)
@@ -342,7 +351,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshNotifications = useCallback(async () => {
     if (!token) return;
-    setNotificationsLoading(true);
+    if (notificationsCountRef.current === 0) setNotificationsLoading(true);
     try {
       const resp = await api.fetchNotifications(token);
       setNotifications(resp.notifications || []);
@@ -366,7 +375,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAdminConsole = useCallback(async () => {
     if (!token || user?.role !== "SUPER_ADMIN") return;
-    setAdminLoading(true);
+    if (!adminStatsRef.current) setAdminLoading(true);
     try {
       const [stats, usrResp] = await Promise.all([
         api.fetchAdminStats(token).catch(() => null),
@@ -804,6 +813,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     await api.logout(token);
     await storage.clearSession();
+    clearAllCache();
     setToken(null);
     setUser(null);
     setPermissions([]);

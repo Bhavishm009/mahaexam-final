@@ -1,14 +1,14 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 21,
-  "latestVersionName": "1.6.1",
+  "latestVersionCode": 22,
+  "latestVersionName": "1.7.0",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "MahaExam 1.6.1: Fix stale-session Passkey registration handling, Fingerprint Login & App Lock.",
-  "releaseNotesMr": "MahaExam 1.6.1: जुन्या सत्रातील पासकी त्रुटी दुरुस्त, फिंगरप्रिंट लॉगिन आणि अ‍ॅप लॉक.",
-  "fileSizeBytes": 35158782,
-  "publishedAt": "2026-12-20T15:16:55.605Z",
-  "mobileSourceHash": "cd7552260419e47733d9733a6f948652db8815115916bb7205e7988a1ad0600b",
-  "apkSha256": "3c983afd3e507545777c6d797177fab4836e6db66b714c33b6e830fdc3a0ab66"
+  "releaseNotes": "MahaExam 1.7.0: New Android release.",
+  "releaseNotesMr": "MahaExam 1.7.0: नवीन अँड्रॉइड आवृत्ती.",
+  "fileSizeBytes": 35192394,
+  "publishedAt": "2026-12-20T15:35:26.336Z",
+  "mobileSourceHash": "d96e83c99724bfedaf8dda74f51a493829d22acb294f911a6f7ea5c931e9f887",
+  "apkSha256": "2e0d11a04bd12a3d3c56a7225e8484a05d211910b97a282edeeef2a5cf344048"
 }

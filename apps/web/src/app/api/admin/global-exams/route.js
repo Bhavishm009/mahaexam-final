@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { scheduleExamNotifications } from "@/lib/exam-scheduler-service";
+import { redisDel } from "@/lib/redis";
 
 export async function GET() {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -26,7 +26,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -122,6 +122,8 @@ export async function POST(request) {
       await scheduleExamNotifications(exam, { isReschedule: false }).catch(() => {});
     }
 
+    await redisDel("public_exams_catalog_v1").catch(() => {});
+
     return NextResponse.json(
       { exam, success: true, message: "Examination created successfully!" },
       { status: 201 },
@@ -136,7 +138,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -222,6 +224,8 @@ export async function PATCH(request) {
       await scheduleExamNotifications(updated, { isReschedule: true }).catch(() => {});
     }
 
+    await redisDel("public_exams_catalog_v1").catch(() => {});
+
     return NextResponse.json({ exam: updated, success: true });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 400 });
@@ -229,7 +233,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "SUPER_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -249,6 +253,7 @@ export async function DELETE(request) {
         where: { id },
         data: { status: "ARCHIVED" },
       });
+      await redisDel("public_exams_catalog_v1").catch(() => {});
       return NextResponse.json({
         success: true,
         archived: true,
@@ -257,6 +262,7 @@ export async function DELETE(request) {
     }
 
     await prisma.exam.delete({ where: { id } });
+    await redisDel("public_exams_catalog_v1").catch(() => {});
     return NextResponse.json({ success: true });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 400 });

@@ -1,4 +1,3 @@
-import { StaffDashboardScreen } from "./StaffDashboardScreen";
 import React, { useCallback, useEffect, useImperativeHandle, useState } from "react";
 import {
   ActivityIndicator,
@@ -23,32 +22,26 @@ import {
 } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { api } from "../services/api";
+import { getCached, invalidateCache, setCached } from "../services/cache";
 import { toolIcons, toolLabels, toolsForRole, type ToolKey } from "../services/workspace-tools";
 import { ClayButton, ClayCard } from "../components/ClayUI";
+import { ExamQuestionsPanel } from "../components/ExamQuestionsPanel";
 import { UpdatesScreen } from "./UpdatesScreen";
+import { StaffDashboardScreen } from "./StaffDashboardScreen";
 import { CoachingEditor, type CoachingEditorKind } from "./CoachingEditor";
-
-type Row = Record<string, unknown>;
-const routes: Partial<Record<ToolKey, [string, string[]]>> = {
-  blogs: ["/api/admin/blogs", ["blogs"]],
-  jobs: ["/api/admin/jobs", ["jobAlerts", "jobs"]],
-  users: ["/api/admin/users", ["users"]],
-  organizations: ["/api/admin/organizations", ["organizations"]],
-  globalExams: ["/api/admin/global-exams", ["exams"]],
-  questions: ["/api/coaching/questions", ["questions"]],
-  analytics: ["/api/coaching/analytics", ["rows", "analytics"]],
-  payments: ["/api/admin/payments", ["payments"]],
-  finance: ["/api/admin/payments", ["payments"]],
-  plans: ["/api/admin/plans", ["plans"]],
-  seo: ["/api/admin/seo", ["settings", "pages"]],
-  logs: ["/api/admin/logs", ["logs"]],
-  students: ["/api/coaching/students", ["students"]],
-  teachers: ["/api/coaching/teachers", ["teachers"]],
-  batches: ["/api/coaching/batches", ["batches"]],
-  invites: ["/api/coaching/invites", ["invites"]],
-  exams: ["/api/coaching/exams", ["exams"]],
-  results: ["/api/coaching/analytics", ["rows"]],
-};
+import { BroadcastScreen } from "./BroadcastScreen";
+import { PayoutsScreen } from "./PayoutsScreen";
+import {
+  getDefaultFieldValues,
+  getFieldKeys,
+  getSelectOptions,
+  getToolCapabilities,
+  isRowActive,
+  MULTILINE_FIELDS,
+  NUMERIC_FIELDS,
+  resolveToolRoute,
+  type Row,
+} from "./portal-config";
 
 function rowTitle(row: Row) {
   const exam = row.exam as Row | undefined;
@@ -56,6 +49,7 @@ function rowTitle(row: Row) {
     row.title ||
       row.name ||
       row.questionText ||
+      row.accountName ||
       exam?.title ||
       row.label ||
       row.route ||
@@ -63,27 +57,38 @@ function rowTitle(row: Row) {
       "Record",
   );
 }
+
 function rowSummary(row: Row) {
-  return [row.role, row.category, row.department, row.district, row.examType, row.difficulty]
+  return [
+    row.role,
+    row.email,
+    row.category,
+    row.department,
+    row.district,
+    row.examType,
+    row.difficulty,
+    row.accountEmail,
+  ]
     .filter((x) => typeof x === "string" && x.length > 0)
     .join(" · ");
 }
+
 function extractRows(data: Row, keys: string[]): Row[] {
   for (const key of keys) if (Array.isArray(data[key])) return data[key] as Row[];
   return [];
 }
 
 export type PortalHandle = { goBack: () => boolean };
+
 export function PortalScreen({
   tool,
-
   ref,
 }: {
   tool?: ToolKey | null;
   onMenu: () => void;
   ref?: React.Ref<PortalHandle>;
 }) {
-  const { user, token, palette, isMarathi } = useApp();
+  const { user, token, palette, isMarathi, refreshExams } = useApp();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -91,83 +96,81 @@ export function PortalScreen({
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [published, setPublished] = useState(false);
+  const [flagOn, setFlagOn] = useState(false);
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<Row | null>(null);
   const [readOnly, setReadOnly] = useState(false);
   const [actionRow, setActionRow] = useState<Row | null>(null);
   const [changing, setChanging] = useState(false);
+
   const allowed = toolsForRole(user?.role);
   const visibleTool = tool && allowed.includes(tool) ? tool : null;
   const label = (key: ToolKey) => toolLabels[key][isMarathi ? 1 : 0];
   const admin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
-  const editable = visibleTool === "blogs" || visibleTool === "jobs";
-  const coachingQuestion = visibleTool === "questions" && !admin;
-  const manageRow =
-    editable || coachingQuestion || (visibleTool === "globalExams" && user?.role === "SUPER_ADMIN");
-  const route =
-    visibleTool === "finance" && !admin
-      ? (["/api/coaching/payout-account", ["account"]] as [string, string[]])
-      : visibleTool === "analytics" && admin
-        ? (["/api/admin/analytics", ["summary"]] as [string, string[]])
-        : visibleTool === "questions" && admin
-          ? (["/api/questions/bank", ["questions"]] as [string, string[]])
-          : visibleTool
-            ? routes[visibleTool]
-            : undefined;
-  const coachingCreate =
-    visibleTool === "batches" ||
-    visibleTool === "invites" ||
-    visibleTool === "questions" ||
-    visibleTool === "exams";
+  const caps = getToolCapabilities(visibleTool, user?.role);
+  const route = resolveToolRoute(visibleTool, admin);
   const routePath = route?.[0];
   const rowKeys = route?.[1]?.join(",") || "";
+  const cacheKey = routePath ? `portal:${user?.role || "staff"}:${routePath}` : "";
 
-  const load = useCallback(async () => {
-    if (!token || !routePath) return;
-    setLoading(true);
-    setError("");
-    try {
-      const data = await api.workspaceRequest<Row>(token, routePath);
-      if (routePath === "/api/admin/analytics") {
-        const metrics = [
-          "students",
-          "coaching",
-          "exams",
-          "completedResults",
-          "averagePercent",
-          "passPercentage",
-        ];
-        setRows(
-          metrics
+  const load = useCallback(
+    async (force = false) => {
+      if (!token || !routePath || !cacheKey) return;
+      const cached = getCached<Row[]>(cacheKey, 30_000);
+      if (cached) {
+        setRows(cached.value);
+        if (cached.fresh && !force) return;
+      } else {
+        setLoading(true);
+      }
+      setError("");
+      try {
+        const data = await api.workspaceRequest<Row>(token, routePath);
+        let parsed: Row[];
+        if (routePath === "/api/admin/analytics") {
+          const metrics = [
+            "students",
+            "coaching",
+            "exams",
+            "completedResults",
+            "averagePercent",
+            "passPercentage",
+          ];
+          parsed = metrics
             .filter((k) => typeof data[k] === "number")
-            .map((k) => ({ id: k, title: k.replace(/([A-Z])/g, " $1"), value: data[k] })),
-        );
-      } else if (routePath === "/api/coaching/payout-account") {
-        const account = data.account as Row | null;
-        setRows(
-          account
+            .map((k) => ({ id: k, title: k.replace(/([A-Z])/g, " $1"), value: data[k] }));
+        } else if (routePath === "/api/coaching/payout-account") {
+          const account = data.account as Row | null;
+          parsed = account
             ? [
                 {
-                  id: "account",
-                  title: account.accountName || "Payout account",
+                  id: account.id || "account",
+                  accountName: account.accountName || "Payout account",
+                  accountEmail: account.accountEmail || "",
                   status: account.status,
-                  description: account.kycStatus,
+                  kycStatus: account.kycStatus,
+                  description: `KYC: ${account.kycStatus || "PENDING"}`,
                 },
               ]
-            : [],
-        );
-      } else setRows(extractRows(data, rowKeys.split(",")));
-    } catch (e) {
-      setRows([]);
-      setError(e instanceof Error ? e.message : "Unable to load this list.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token, routePath, rowKeys]);
+            : [];
+        } else {
+          parsed = extractRows(data, rowKeys.split(","));
+        }
+        setRows(parsed);
+        setCached(cacheKey, parsed);
+      } catch (e) {
+        if (!cached) {
+          setRows([]);
+          setError(e instanceof Error ? e.message : "Unable to load this list.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, token, routePath, rowKeys],
+  );
 
   useEffect(() => {
-    setRows([]);
     setSearch("");
     setEditing(null);
     setSelected(null);
@@ -175,122 +178,185 @@ export function PortalScreen({
     setReadOnly(false);
     setCreating(false);
     setError("");
-    void load();
-  }, [visibleTool, load]);
+    if (cacheKey) {
+      const cached = getCached<Row[]>(cacheKey, 30_000);
+      if (cached) setRows(cached.value);
+    }
+    void load(false);
+  }, [visibleTool, cacheKey, load]);
 
-  function edit(row: Row | "new", viewOnly = false) {
+  function openForm(row: Row | "new", viewOnly = false) {
+    if (!visibleTool) return;
     setReadOnly(viewOnly);
-    const item = row === "new" ? {} : row;
-    const keys =
-      visibleTool === "blogs"
-        ? [
-            "title",
-            "titleMr",
-            "category",
-            "excerpt",
-            "content",
-            "contentMr",
-            "authorName",
-            "imageUrl",
-          ]
-        : coachingQuestion
-          ? ["questionText", "questionTextMr", "difficulty", "marks", "negativeMarks", "status"]
-          : visibleTool === "globalExams"
-            ? ["title", "description", "examType", "durationMinutes", "status"]
-            : [
-                "title",
-                "titleMr",
-                "department",
-                "departmentMr",
-                "qualification",
-                "qualificationMr",
-                "vacancies",
-                "lastDate",
-                "officialUrl",
-                "notificationPdf",
-                "description",
-                "descriptionMr",
-                "salaryRange",
-                "ageLimit",
-                "selectionProcess",
-                "imageUrl",
-                "examSlug",
-                "statusColor",
-                "status",
-              ];
-    setFields(
-      Object.fromEntries(keys.map((k) => [k, String(item[k] ?? (k === "status" ? "ACTIVE" : ""))])),
-    );
-    setPublished(row !== "new" && row.published === true);
+    const isNew = row === "new";
+    const item = isNew ? {} : row;
+    const keys = getFieldKeys(visibleTool, isNew, admin);
+    const initial = getDefaultFieldValues(visibleTool, item, isNew);
+    setFields(Object.fromEntries(keys.map((k) => [k, initial[k] ?? ""])));
+    if (visibleTool === "blogs") setFlagOn(!isNew && row.published === true);
+    else if (visibleTool === "globalExams") setFlagOn(isNew ? true : row.isFree !== false);
+    else if (visibleTool === "plans") setFlagOn(isNew ? true : row.active === true);
+    else setFlagOn(false);
     setEditing(row);
   }
+
   async function save() {
+    if (!token || !visibleTool || !editing) return;
+    const isNew = editing === "new";
+    const id = !isNew ? editing.id : undefined;
+
     if (
-      !token ||
-      !visibleTool ||
-      !manageRow ||
-      !(coachingQuestion ? fields.questionText?.trim() : fields.title?.trim()) ||
-      (coachingQuestion &&
-        (!Number.isFinite(Number(fields.marks)) ||
+      (visibleTool === "blogs" && (!fields.title?.trim() || !fields.content?.trim())) ||
+      (visibleTool === "jobs" &&
+        (!fields.title?.trim() || !fields.department?.trim() || !fields.description?.trim())) ||
+      (visibleTool === "questions" &&
+        (!fields.questionText?.trim() ||
+          !Number.isFinite(Number(fields.marks)) ||
           Number(fields.marks) <= 0 ||
           !Number.isFinite(Number(fields.negativeMarks)) ||
           Number(fields.negativeMarks) < 0)) ||
-      (visibleTool === "blogs" && !fields.content?.trim()) ||
-      (visibleTool === "jobs" && (!fields.department?.trim() || !fields.description?.trim())) ||
       (visibleTool === "globalExams" &&
-        (!Number.isFinite(Number(fields.durationMinutes)) || Number(fields.durationMinutes) < 1))
+        (!fields.title?.trim() ||
+          !Number.isFinite(Number(fields.durationMinutes)) ||
+          Number(fields.durationMinutes) < 1 ||
+          (isNew &&
+            (!Number.isFinite(Number(fields.totalQuestions)) ||
+              Number(fields.totalQuestions) < 1)))) ||
+      (visibleTool === "users" &&
+        isNew &&
+        (!fields.name?.trim() || !fields.email?.trim() || (fields.password?.length || 0) < 6)) ||
+      (visibleTool === "organizations" &&
+        (!fields.name?.trim() ||
+          !fields.email?.trim() ||
+          !fields.district?.trim() ||
+          !fields.state?.trim())) ||
+      (visibleTool === "seo" && (!fields.route?.trim() || !fields.title?.trim())) ||
+      (visibleTool === "plans" && !fields.name?.trim()) ||
+      ((visibleTool === "students" || visibleTool === "teachers") &&
+        (!fields.name?.trim() || (!fields.email?.trim() && !fields.phone?.trim()))) ||
+      (visibleTool === "finance" &&
+        (!fields.accountName?.trim() || !fields.accountEmail?.trim() || !fields.contact?.trim()))
     ) {
-      setError(isMarathi ? "आवश्यक माहिती भरा." : "Complete the required fields.");
+      setError(isMarathi ? "आवश्यक माहिती योग्य प्रकारे भरा." : "Complete all required fields.");
       return;
     }
+
     setSaving(true);
     setError("");
     try {
-      const id = editing !== "new" ? editing?.id : undefined;
-      const body = {
-        ...fields,
-        ...(id ? { id } : {}),
-        ...(visibleTool === "blogs" ? { published } : { notifyStudents: false }),
-      };
-      await api.workspaceRequest(
-        token,
-        coachingQuestion
-          ? "/api/coaching/questions/" + encodeURIComponent(String(id))
-          : "/api/admin/" + (visibleTool === "globalExams" ? "global-exams" : visibleTool),
-        coachingQuestion || visibleTool === "globalExams"
-          ? "PATCH"
-          : id && visibleTool === "jobs"
-            ? "PUT"
-            : "POST",
-        body,
-      );
+      let path = "";
+      let method: "POST" | "PUT" | "PATCH" = "POST";
+      let body: Record<string, unknown> = { ...fields };
+
+      if (visibleTool === "blogs") {
+        path = "/api/admin/blogs";
+        method = "POST";
+        body = { ...fields, ...(id ? { id } : {}), published: flagOn };
+      } else if (visibleTool === "jobs") {
+        path = "/api/admin/jobs";
+        method = id ? "PUT" : "POST";
+        body = { ...fields, ...(id ? { id } : {}), notifyStudents: false };
+      } else if (visibleTool === "questions") {
+        path = "/api/coaching/questions/" + encodeURIComponent(String(id));
+        method = "PATCH";
+      } else if (visibleTool === "globalExams") {
+        path = "/api/admin/global-exams";
+        method = isNew ? "POST" : "PATCH";
+        body = {
+          ...(id ? { id } : {}),
+          title: fields.title.trim(),
+          examType: fields.examType.trim() || "Police Bharti",
+          description: fields.description || "",
+          durationMinutes: Number(fields.durationMinutes),
+          totalQuestions: Number(fields.totalQuestions),
+          totalMarks: Number(fields.totalMarks || fields.totalQuestions),
+          negativeMarks: Number(fields.negativeMarks || 0),
+          passingScore: fields.passingScore?.trim() ? Number(fields.passingScore) : null,
+          isFree: flagOn,
+          price: flagOn ? 0 : Number(fields.price || 0),
+          status: fields.status || "DRAFT",
+          sendNotification: false,
+        };
+      } else if (visibleTool === "users") {
+        path = "/api/admin/users";
+        method = isNew ? "POST" : "PATCH";
+        body = isNew ? fields : { id, role: fields.role, status: fields.status };
+      } else if (visibleTool === "organizations") {
+        path = "/api/admin/organizations";
+        method = "POST";
+        const res = await api.workspaceRequest<{
+          credentials?: { email: string; password: string };
+        }>(token, path, method, body);
+        if (res.credentials) {
+          Alert.alert(
+            "Academy Created",
+            `Email: ${res.credentials.email}\nTemp Password: ${res.credentials.password}`,
+          );
+        }
+        invalidateCache("portal:");
+        invalidateCache("staff_dash:");
+        setEditing(null);
+        await load(true);
+        setSaving(false);
+        return;
+      } else if (visibleTool === "plans") {
+        path = "/api/admin/plans";
+        method = "PATCH";
+        body = {
+          id,
+          name: fields.name.trim(),
+          description: fields.description || "",
+          price: Number(fields.price || 0),
+          maxStudents: Number(fields.maxStudents || 50),
+          maxBatches: Number(fields.maxBatches || 5),
+          maxExams: Number(fields.maxExams || 10),
+          active: flagOn,
+        };
+      } else if (visibleTool === "seo") {
+        path = "/api/admin/seo";
+        method = "POST";
+      } else if (visibleTool === "students") {
+        path = isNew
+          ? "/api/coaching/students/add"
+          : "/api/coaching/students/" + encodeURIComponent(String(id));
+        method = isNew ? "POST" : "PATCH";
+      } else if (visibleTool === "teachers") {
+        path = "/api/coaching/teachers";
+        method = "POST";
+      } else if (visibleTool === "finance") {
+        path = "/api/coaching/payout-account";
+        method = "POST";
+      }
+
+      await api.workspaceRequest(token, path, method, body);
+      invalidateCache("portal:");
+      invalidateCache("staff_dash:");
+      if (visibleTool === "globalExams") {
+        void refreshExams();
+      }
       setEditing(null);
-      await load();
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed.");
     } finally {
       setSaving(false);
     }
   }
+
   function openDetails(row: Row) {
     setActionRow(null);
-    if (manageRow) edit(row, true);
+    if (caps.canEdit) openForm(row, true);
     else setSelected(row);
   }
 
-  function isActive(row: Row) {
-    return visibleTool === "blogs"
-      ? row.published === true
-      : coachingQuestion
-        ? row.status === "PUBLISHED"
-        : visibleTool === "globalExams"
-          ? row.status === "LIVE"
-          : row.status === "ACTIVE";
-  }
-
   async function toggleContent(row: Row) {
-    if (!token || !visibleTool || !manageRow || !row.id || changing) return;
-    const active = !isActive(row);
+    if (!token || !visibleTool || !caps.canToggle || changing) return;
+    if (visibleTool === "users" && row.email === "bhavishm009@gmail.com") {
+      setActionRow(null);
+      setError("Primary Super Admin account is protected.");
+      return;
+    }
+    const active = !isRowActive(visibleTool, row);
     setActionRow(null);
     setChanging(true);
     setError("");
@@ -300,7 +366,7 @@ export function PortalScreen({
           ...row,
           published: active,
         });
-      } else if (coachingQuestion) {
+      } else if (visibleTool === "questions") {
         await api.workspaceRequest(
           token,
           "/api/coaching/questions/" + encodeURIComponent(String(row.id)),
@@ -308,6 +374,7 @@ export function PortalScreen({
           {
             questionText: row.questionText,
             questionTextMr: row.questionTextMr,
+            explanation: row.explanation,
             difficulty: row.difficulty,
             marks: row.marks,
             negativeMarks: row.negativeMarks,
@@ -320,13 +387,32 @@ export function PortalScreen({
           status: active ? "LIVE" : "DRAFT",
           sendNotification: false,
         });
+        void refreshExams();
+      } else if (visibleTool === "users") {
+        await api.workspaceRequest(token, "/api/admin/users", "PATCH", {
+          id: row.id,
+          status: active ? "ACTIVE" : "SUSPENDED",
+        });
+      } else if (visibleTool === "plans") {
+        await api.workspaceRequest(token, "/api/admin/plans", "PATCH", {
+          id: row.id,
+          active,
+        });
+      } else if (visibleTool === "students") {
+        await api.workspaceRequest(
+          token,
+          "/api/coaching/students/" + encodeURIComponent(String(row.id)),
+          "PATCH",
+          { academyStatus: active ? "ACTIVE" : "INACTIVE" },
+        );
       } else {
         await api.workspaceRequest(token, "/api/admin/jobs", "PUT", {
           ...row,
           status: active ? "ACTIVE" : "INACTIVE",
         });
       }
-      await load();
+      invalidateCache("portal:");
+      await load(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to change status.");
     } finally {
@@ -335,40 +421,53 @@ export function PortalScreen({
   }
 
   function remove(row: Row) {
-    if (!token || !visibleTool || !manageRow) return;
+    if (!token || !visibleTool || !caps.canDelete) return;
+    if (visibleTool === "users" && row.email === "bhavishm009@gmail.com") {
+      setActionRow(null);
+      setError("Primary Super Admin account cannot be deleted.");
+      return;
+    }
     setActionRow(null);
     Alert.alert(
       isMarathi ? "नोंद हटवायची?" : "Delete this entry?",
       rowTitle(row) +
         (visibleTool === "globalExams"
           ? "\nExams with attempts or purchases are archived."
-          : coachingQuestion
+          : visibleTool === "questions"
             ? "\nThis question will be archived."
-            : ""),
+            : visibleTool === "students"
+              ? "\nRemoves student from this academy."
+              : ""),
       [
         { text: isMarathi ? "रद्द करा" : "Cancel", style: "cancel" },
         {
-          text: coachingQuestion
-            ? isMarathi
-              ? "संग्रहित करा"
-              : "Archive"
-            : isMarathi
-              ? "हटवा"
-              : "Delete",
+          text:
+            visibleTool === "questions"
+              ? isMarathi
+                ? "संग्रहित करा"
+                : "Archive"
+              : isMarathi
+                ? "हटवा"
+                : "Delete",
           style: "destructive",
           onPress: async () => {
             try {
-              await api.workspaceRequest(
-                token,
-                coachingQuestion
+              const deleteUrl =
+                visibleTool === "questions"
                   ? "/api/coaching/questions/" + encodeURIComponent(String(row.id))
-                  : "/api/admin/" +
-                      (visibleTool === "globalExams" ? "global-exams" : visibleTool) +
-                      "?id=" +
-                      encodeURIComponent(String(row.id)),
-                "DELETE",
-              );
-              await load();
+                  : visibleTool === "students"
+                    ? "/api/coaching/students/" + encodeURIComponent(String(row.id))
+                    : visibleTool === "seo"
+                      ? "/api/admin/seo?route=" + encodeURIComponent(String(row.route || row.id))
+                      : "/api/admin/" +
+                        (visibleTool === "globalExams" ? "global-exams" : visibleTool) +
+                        "?id=" +
+                        encodeURIComponent(String(row.id));
+              await api.workspaceRequest(token, deleteUrl, "DELETE");
+              invalidateCache("portal:");
+              invalidateCache("staff_dash:");
+              if (visibleTool === "globalExams") void refreshExams();
+              await load(true);
             } catch (e) {
               setError(e instanceof Error ? e.message : "Delete failed.");
             }
@@ -385,7 +484,7 @@ export function PortalScreen({
         return true;
       }
       if (editing) {
-        if (!readOnly && editing !== "new") edit(editing, true);
+        if (!readOnly && editing !== "new" && caps.canEdit) openForm(editing, true);
         else {
           setEditing(null);
           setError("");
@@ -399,14 +498,17 @@ export function PortalScreen({
       return false;
     },
   }));
+
   if (visibleTool === "releases") return <UpdatesScreen />;
-  if (creating && coachingCreate && visibleTool)
+  if (visibleTool === "broadcast") return <BroadcastScreen />;
+  if (visibleTool === "payouts") return <PayoutsScreen />;
+  if (creating && caps.useCoachingEditor && visibleTool)
     return (
       <CoachingEditor
         kind={visibleTool as CoachingEditorKind}
         onSaved={() => {
           setCreating(false);
-          void load();
+          void load(true);
         }}
       />
     );
@@ -414,109 +516,131 @@ export function PortalScreen({
 
   if (editing) {
     const keys = Object.keys(fields);
+    const flagLabel =
+      visibleTool === "blogs"
+        ? flagOn
+          ? "☑ Published"
+          : "☐ Publish"
+        : visibleTool === "globalExams"
+          ? flagOn
+            ? "☑ Free Global Exam (₹0)"
+            : "☐ Paid Exam (Razorpay Checkout)"
+          : visibleTool === "plans"
+            ? flagOn
+              ? "☑ Plan Active"
+              : "☐ Plan Inactive"
+            : "";
+
     return (
       <ScrollView
-        key={String(editing === "new" ? "new" : editing.id) + (readOnly ? "-details" : "-edit")}
+        key={
+          String(editing === "new" ? "new" : editing.id || editing.route) + (readOnly ? "-v" : "-e")
+        }
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 10 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 10 }}
       >
         <Text style={{ fontSize: 22, fontWeight: "900", color: palette.foreground }}>
           {readOnly
-            ? String(fields.title || fields.questionText || label(visibleTool))
+            ? String(fields.title || fields.questionText || fields.name || label(visibleTool))
             : editing === "new"
               ? (isMarathi ? "जोडा" : "Add") + " " + label(visibleTool)
               : (isMarathi ? "संपादित करा" : "Edit") + " " + label(visibleTool)}
         </Text>
+        {visibleTool === "users" && editing !== "new" && (
+          <Text style={{ color: palette.mutedForeground, fontWeight: "700" }}>
+            {`${String(editing.name || "")} (${String(editing.email || "")})`}
+          </Text>
+        )}
         {keys
           .filter(
             (key) =>
-              key !== "statusColor" &&
+              !(visibleTool === "globalExams" && flagOn && key === "price") &&
               (!readOnly || (fields[key] && key !== "title" && key !== "questionText")),
           )
-          .map((key) => (
-            <View key={key} style={{ gap: 5 }}>
-              <Text style={{ color: palette.mutedForeground, fontWeight: "700" }}>
-                {key.replace(/([A-Z])/g, " $1")}
-              </Text>
-              {readOnly ? (
-                <Text
-                  selectable
-                  style={{ color: palette.foreground, fontSize: 16, lineHeight: 23 }}
-                >
-                  {fields[key]}
+          .map((key) => {
+            const selectOpts = getSelectOptions(visibleTool, key);
+            return (
+              <View key={key} style={{ gap: 5 }}>
+                <Text style={{ color: palette.mutedForeground, fontWeight: "700" }}>
+                  {key.replace(/([A-Z])/g, " $1")}
                 </Text>
-              ) : key === "status" ? (
-                <StatusSelect
-                  value={fields.status || ""}
-                  options={
-                    coachingQuestion
-                      ? ["PUBLISHED", "DRAFT", "ARCHIVED"]
-                      : visibleTool === "globalExams"
-                        ? ["LIVE", "DRAFT", "SCHEDULED", "ARCHIVED"]
-                        : ["ACTIVE", "INACTIVE", "CLOSED"]
-                  }
-                  onChange={(status) => setFields((old) => ({ ...old, status }))}
-                />
-              ) : (
-                <TextInput
-                  value={fields[key]}
-                  onChangeText={(v) => setFields((old) => ({ ...old, [key]: v }))}
-                  multiline={["content", "contentMr", "description", "descriptionMr"].includes(key)}
+                {readOnly ? (
+                  <Text
+                    selectable
+                    style={{ color: palette.foreground, fontSize: 16, lineHeight: 23 }}
+                  >
+                    {fields[key]}
+                  </Text>
+                ) : selectOpts ? (
+                  <StatusSelect
+                    value={fields[key] || ""}
+                    options={selectOpts}
+                    onChange={(v) => setFields((old) => ({ ...old, [key]: v }))}
+                  />
+                ) : (
+                  <TextInput
+                    value={fields[key]}
+                    onChangeText={(v) => setFields((old) => ({ ...old, [key]: v }))}
+                    keyboardType={
+                      NUMERIC_FIELDS.has(key)
+                        ? "numeric"
+                        : key === "email" || key === "accountEmail"
+                          ? "email-address"
+                          : "default"
+                    }
+                    secureTextEntry={key === "password"}
+                    editable={!(visibleTool === "seo" && key === "route" && editing !== "new")}
+                    multiline={MULTILINE_FIELDS.has(key)}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: palette.border,
+                      borderRadius: 12,
+                      color: palette.foreground,
+                      backgroundColor: palette.surface,
+                      padding: 12,
+                      minHeight: MULTILINE_FIELDS.has(key) ? 84 : 44,
+                    }}
+                  />
+                )}
+              </View>
+            );
+          })}
+        {visibleTool === "questions" &&
+          readOnly &&
+          editing !== "new" &&
+          Array.isArray(editing.options) && (
+            <ClayCard>
+              <Text style={{ color: palette.foreground, fontWeight: "800" }}>
+                {isMarathi ? "पर्याय" : "Answer options"}
+              </Text>
+              {(editing.options as Row[]).map((option, index) => (
+                <Text
+                  key={String(option.id || index)}
                   style={{
-                    borderWidth: 1,
-                    borderColor: palette.border,
-                    borderRadius: 12,
-                    color: palette.foreground,
-                    backgroundColor: palette.surface,
-                    padding: 12,
-                    minHeight: 44,
+                    color: option.isCorrect ? palette.primary : palette.mutedForeground,
+                    marginTop: 6,
                   }}
-                />
-              )}
-            </View>
-          ))}
-        {coachingQuestion && readOnly && editing !== "new" && Array.isArray(editing.options) && (
-          <ClayCard>
-            <Text style={{ color: palette.foreground, fontWeight: "800" }}>
-              {isMarathi ? "पर्याय" : "Answer options"}
-            </Text>
-            {(editing.options as Row[]).map((option, index) => (
-              <Text
-                key={String(option.id || index)}
-                style={{
-                  color: option.isCorrect ? palette.primary : palette.mutedForeground,
-                  marginTop: 6,
-                }}
-              >
-                {index + 1}. {String(option.optionText || "")}
-                {option.isCorrect ? " ✓" : ""}
-              </Text>
-            ))}
-            {!!editing.explanation && (
-              <Text style={{ color: palette.foreground, marginTop: 10 }}>
-                {String(editing.explanation)}
-              </Text>
-            )}
-          </ClayCard>
+                >
+                  {index + 1}. {String(option.optionText || "")}
+                  {option.isCorrect ? " ✓" : ""}
+                </Text>
+              ))}
+            </ClayCard>
+          )}
+        {visibleTool === "globalExams" && readOnly && editing !== "new" && !!editing.id && (
+          <ExamQuestionsPanel examId={String(editing.id)} />
         )}
-        {visibleTool === "blogs" && readOnly && (
-          <Text style={{ color: palette.mutedForeground }}>
-            {published ? (isMarathi ? "प्रकाशित" : "Published") : isMarathi ? "मसुदा" : "Draft"}
-          </Text>
-        )}
-        {visibleTool === "blogs" && !readOnly && (
+        {!!flagLabel && !readOnly && (
           <Pressable
-            onPress={() => setPublished(!published)}
+            onPress={() => setFlagOn(!flagOn)}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: published }}
+            accessibilityState={{ checked: flagOn }}
             style={{ minHeight: 44, justifyContent: "center" }}
           >
-            <Text style={{ color: palette.primary, fontWeight: "800" }}>
-              {published ? "☑ Published" : "☐ Publish"}
-            </Text>
+            <Text style={{ color: palette.primary, fontWeight: "800" }}>{flagLabel}</Text>
           </Pressable>
         )}
-        {!!error && <Text style={{ color: palette.danger }}>{error}</Text>}
+        {!!error && <Text style={{ color: palette.danger, fontWeight: "700" }}>{error}</Text>}
         {readOnly ? (
           <ClayButton
             title={isMarathi ? "संपादित करा" : "Edit"}
@@ -532,7 +656,7 @@ export function PortalScreen({
   if (selected)
     return (
       <ScrollView
-        key={String(selected.id || "detail")}
+        key={String(selected.id || selected.route || "detail")}
         contentContainerStyle={{ padding: 16, gap: 12 }}
       >
         <Text style={{ color: palette.foreground, fontSize: 22, fontWeight: "900" }}>
@@ -544,12 +668,17 @@ export function PortalScreen({
               ? ["role", "email", "phone"]
               : []),
             "status",
+            "slug",
+            "route",
             "category",
             "department",
             "district",
+            "state",
+            "subscriptionPlan",
             "examType",
             "difficulty",
             "value",
+            "price",
             "description",
             "content",
             "explanation",
@@ -562,19 +691,30 @@ export function PortalScreen({
                 <Text style={{ color: palette.mutedForeground, fontWeight: "700" }}>
                   {key.replace(/([A-Z])/g, " $1")}
                 </Text>
-                <Text style={{ color: palette.foreground, marginTop: 3 }}>
+                <Text selectable style={{ color: palette.foreground, marginTop: 3 }}>
                   {String(selected[key])}
                 </Text>
               </View>
             ) : null,
           )}
         </ClayCard>
-        {editable && (
+        {caps.canEdit && (
           <ClayButton
             title={isMarathi ? "संपादित करा" : "Edit"}
             onPress={() => {
-              edit(selected);
+              openForm(selected);
               setSelected(null);
+            }}
+          />
+        )}
+        {caps.canDelete && (
+          <ClayButton
+            title={isMarathi ? "हटवा" : "Delete"}
+            color={palette.danger}
+            onPress={() => {
+              const row = selected;
+              setSelected(null);
+              remove(row);
             }}
           />
         )}
@@ -582,13 +722,13 @@ export function PortalScreen({
     );
 
   const filtered = rows.filter((r) => rowTitle(r).toLowerCase().includes(search.toLowerCase()));
-  const canAdd = (coachingCreate && !admin) || editable;
+  const canAdd = caps.canAdd;
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
         key={visibleTool}
         contentContainerStyle={{ padding: 16, paddingBottom: canAdd ? 96 : 24, gap: 12 }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load(true)} />}
       >
         <TextInput
           value={search}
@@ -607,7 +747,7 @@ export function PortalScreen({
         {!!error && (
           <ClayCard>
             <Text style={{ color: palette.danger }}>{error}</Text>
-            <ClayButton title="Retry" onPress={load} />
+            <ClayButton title="Retry" onPress={() => void load(true)} />
           </ClayCard>
         )}
         {!loading && !error && filtered.length === 0 && (
@@ -628,17 +768,21 @@ export function PortalScreen({
               ? row.published === true
                 ? "Published"
                 : "Draft"
-              : typeof row.status === "string"
-                ? row.status
-                : typeof row.isActive === "boolean"
-                  ? row.isActive
-                    ? "Active"
-                    : "Inactive"
-                  : "";
+              : visibleTool === "plans"
+                ? row.active === true
+                  ? "Active"
+                  : "Inactive"
+                : typeof row.status === "string"
+                  ? row.status
+                  : typeof row.isActive === "boolean"
+                    ? row.isActive
+                      ? "Active"
+                      : "Inactive"
+                    : "";
           const subtitle = rowSummary(row);
           return (
             <View
-              key={String(row.id || i)}
+              key={String(row.id || row.route || i)}
               style={{
                 flexDirection: "row",
                 alignItems: "center",
@@ -652,17 +796,6 @@ export function PortalScreen({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={title + (status ? ", " + status : "")}
-                accessibilityHint={
-                  isMarathi
-                    ? "तपशीलांसाठी टॅप करा. पर्यायांसाठी दाबून ठेवा."
-                    : "Tap for details. Hold for options."
-                }
-                accessibilityActions={[
-                  { name: "more", label: isMarathi ? "पर्याय" : "More options" },
-                ]}
-                onAccessibilityAction={(e) => {
-                  if (e.nativeEvent.actionName === "more") setActionRow(row);
-                }}
                 onPress={() => openDetails(row)}
                 onLongPress={() => setActionRow(row)}
                 delayLongPress={450}
@@ -715,6 +848,7 @@ export function PortalScreen({
                         backgroundColor:
                           status.toUpperCase() === "ACTIVE" ||
                           status === "Published" ||
+                          status === "PUBLISHED" ||
                           status === "LIVE"
                             ? palette.primaryContainer
                             : palette.background,
@@ -727,6 +861,7 @@ export function PortalScreen({
                           color:
                             status.toUpperCase() === "ACTIVE" ||
                             status === "Published" ||
+                            status === "PUBLISHED" ||
                             status === "LIVE"
                               ? palette.primary
                               : palette.mutedForeground,
@@ -806,71 +941,58 @@ export function PortalScreen({
                       {isMarathi ? "तपशील पहा" : "View details"}
                     </Text>
                   </Pressable>
-                  {manageRow && (
-                    <>
-                      <Pressable
-                        onPress={() => {
-                          const row = actionRow;
-                          setActionRow(null);
-                          edit(row);
-                        }}
-                        style={{
-                          minHeight: 48,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <Pencil size={20} color={palette.primary} />
-                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                          {isMarathi ? "संपादित करा" : "Edit"}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => void toggleContent(actionRow)}
-                        style={{
-                          minHeight: 48,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        {isActive(actionRow) ? (
-                          <CircleMinus size={20} color={palette.primary} />
-                        ) : (
-                          <CheckCircle2 size={20} color={palette.primary} />
-                        )}
-                        <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-                          {isActive(actionRow)
-                            ? isMarathi
-                              ? "निष्क्रिय करा"
-                              : "Set inactive"
-                            : isMarathi
-                              ? "सक्रिय करा"
-                              : "Set active"}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => remove(actionRow)}
-                        style={{
-                          minHeight: 48,
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <Trash2 size={20} color={palette.danger} />
-                        <Text style={{ color: palette.danger, fontWeight: "700" }}>
-                          {coachingQuestion
-                            ? isMarathi
-                              ? "संग्रहित करा"
-                              : "Archive"
-                            : isMarathi
-                              ? "हटवा"
-                              : "Delete"}
-                        </Text>
-                      </Pressable>
-                    </>
+                  {caps.canEdit && (
+                    <Pressable
+                      onPress={() => {
+                        const row = actionRow;
+                        setActionRow(null);
+                        openForm(row);
+                      }}
+                      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+                    >
+                      <Pencil size={20} color={palette.primary} />
+                      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                        {isMarathi ? "संपादित करा" : "Edit"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {caps.canToggle && (
+                    <Pressable
+                      onPress={() => void toggleContent(actionRow)}
+                      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+                    >
+                      {isRowActive(visibleTool, actionRow) ? (
+                        <CircleMinus size={20} color={palette.primary} />
+                      ) : (
+                        <CheckCircle2 size={20} color={palette.primary} />
+                      )}
+                      <Text style={{ color: palette.foreground, fontWeight: "700" }}>
+                        {isRowActive(visibleTool, actionRow)
+                          ? isMarathi
+                            ? "निष्क्रिय करा"
+                            : "Set inactive"
+                          : isMarathi
+                            ? "सक्रिय करा"
+                            : "Set active"}
+                      </Text>
+                    </Pressable>
+                  )}
+                  {caps.canDelete && (
+                    <Pressable
+                      onPress={() => remove(actionRow)}
+                      style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12 }}
+                    >
+                      <Trash2 size={20} color={palette.danger} />
+                      <Text style={{ color: palette.danger, fontWeight: "700" }}>
+                        {visibleTool === "questions"
+                          ? isMarathi
+                            ? "संग्रहित करा"
+                            : "Archive"
+                          : isMarathi
+                            ? "हटवा"
+                            : "Delete"}
+                      </Text>
+                    </Pressable>
                   )}
                 </>
               )}
@@ -891,8 +1013,8 @@ export function PortalScreen({
           accessibilityRole="button"
           accessibilityLabel={isMarathi ? "जोडा" : "Add"}
           onPress={() => {
-            if (editable) edit("new");
-            else setCreating(true);
+            if (caps.useCoachingEditor) setCreating(true);
+            else openForm("new");
           }}
           style={({ pressed }) => ({
             position: "absolute",
@@ -949,7 +1071,7 @@ function StatusSelect({
         }}
       >
         <Text style={{ color: palette.foreground, fontWeight: "700" }}>
-          {value || (isMarathi ? "स्थिती निवडा" : "Select status")}
+          {value || (isMarathi ? "निवडा" : "Select option")}
         </Text>
         <ChevronDown size={20} color={palette.mutedForeground} />
       </Pressable>
@@ -975,7 +1097,7 @@ function StatusSelect({
                 marginBottom: 8,
               }}
             >
-              {isMarathi ? "स्थिती निवडा" : "Select status"}
+              {isMarathi ? "पर्याय निवडा" : "Select option"}
             </Text>
             {Array.from(new Set([value, ...options].filter(Boolean))).map((option) => (
               <Pressable

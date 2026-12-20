@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getDraft, validateDraft } from "@/lib/exam-draft-service";
 import { audit } from "@/lib/audit";
 import { createAssignmentNotifications } from "@/lib/exam-access-service";
 
 export async function POST(request, { params }) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || !["SUPER_ADMIN", "COACHING_ADMIN"].includes(s.role)) {
     return NextResponse.json({ error: "Only admin can publish" }, { status: 403 });
   }

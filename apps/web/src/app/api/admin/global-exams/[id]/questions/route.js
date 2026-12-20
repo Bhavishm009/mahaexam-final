@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 
 async function authGuard(examId) {
-  const token = (await cookies()).get(COOKIE)?.value;
-  const session = await verifySessionToken(token);
+  const session = await getSessionFromRequest();
   if (!session || !["SUPER_ADMIN", "ADMIN", "COACHING_ADMIN", "TEACHER"].includes(session.role)) {
     return null;
   }

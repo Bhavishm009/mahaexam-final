@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 
 async function session() {
-  return verifySessionToken((await cookies()).get(COOKIE)?.value);
+  return getSessionFromRequest();
 }
 
 function allowed(s) {

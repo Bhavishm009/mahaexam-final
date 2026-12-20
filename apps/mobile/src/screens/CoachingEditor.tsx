@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Check } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { api } from "../services/api";
+import { invalidateCache } from "../services/cache";
 import { ClayButton, ClayCard } from "../components/ClayUI";
 
 type Choice = { id: string; name?: string; title?: string; questionText?: string };
@@ -16,7 +17,13 @@ export function CoachingEditor({
   onSaved: () => void;
 }) {
   const { palette, token } = useApp();
-  const [fields, setFields] = useState<Record<string, string>>({ durationMinutes: "25" });
+  const [fields, setFields] = useState<Record<string, string>>({
+    durationMinutes: "25",
+    marks: "1",
+    negativeMarks: "0",
+  });
+  const [difficulty, setDifficulty] = useState<"EASY" | "MEDIUM" | "HARD">("MEDIUM");
+  const [qStatus, setQStatus] = useState<"PUBLISHED" | "DRAFT">("PUBLISHED");
   const [choices, setChoices] = useState<Choice[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [correct, setCorrect] = useState(0);
@@ -70,11 +77,15 @@ export function CoachingEditor({
       }
       body = {
         questionText: fields.questionText.trim(),
+        questionTextMr: fields.questionTextMr?.trim() || undefined,
         explanation: fields.explanation.trim(),
         subjectId: selected[0],
         options,
         correctIndex: correct,
-        status: "DRAFT",
+        difficulty,
+        marks: Number(fields.marks || 1),
+        negativeMarks: Number(fields.negativeMarks || 0),
+        status: qStatus,
       };
     } else {
       const duration = Number(fields.durationMinutes);
@@ -102,6 +113,8 @@ export function CoachingEditor({
     setError("");
     try {
       await api.workspaceRequest(token, "/api/coaching/" + kind, "POST", body);
+      invalidateCache("portal:");
+      invalidateCache("staff_dash:");
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed.");
@@ -119,7 +132,17 @@ export function CoachingEditor({
     kind === "batches" || kind === "invites"
       ? ["name"]
       : kind === "questions"
-        ? ["questionText", "option0", "option1", "option2", "option3", "explanation"]
+        ? [
+            "questionText",
+            "questionTextMr",
+            "option0",
+            "option1",
+            "option2",
+            "option3",
+            "explanation",
+            "marks",
+            "negativeMarks",
+          ]
         : ["title", "examType", "durationMinutes", "description"];
   return (
     <ScrollView
@@ -139,8 +162,12 @@ export function CoachingEditor({
           <TextInput
             value={fields[key] || ""}
             onChangeText={(v) => set(key, v)}
-            keyboardType={key === "durationMinutes" ? "number-pad" : "default"}
-            multiline={["questionText", "explanation", "description"].includes(key)}
+            keyboardType={
+              ["durationMinutes", "marks", "negativeMarks"].includes(key) ? "numeric" : "default"
+            }
+            multiline={["questionText", "questionTextMr", "explanation", "description"].includes(
+              key,
+            )}
             style={{
               color: palette.foreground,
               backgroundColor: palette.surface,
@@ -165,6 +192,61 @@ export function CoachingEditor({
           )}
         </View>
       ))}
+      {kind === "questions" && (
+        <View style={{ gap: 8 }}>
+          <Text style={{ color: palette.mutedForeground, fontWeight: "700" }}>
+            Difficulty & Status
+          </Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {(["EASY", "MEDIUM", "HARD"] as const).map((d) => (
+              <Pressable
+                key={d}
+                onPress={() => setDifficulty(d)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: difficulty === d ? palette.primary : palette.surface,
+                  borderWidth: 1,
+                  borderColor: difficulty === d ? palette.primary : palette.border,
+                }}
+              >
+                <Text
+                  style={{
+                    color: difficulty === d ? "#FFFFFF" : palette.foreground,
+                    fontWeight: "700",
+                  }}
+                >
+                  {d}
+                </Text>
+              </Pressable>
+            ))}
+            {(["PUBLISHED", "DRAFT"] as const).map((st) => (
+              <Pressable
+                key={st}
+                onPress={() => setQStatus(st)}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: qStatus === st ? palette.primaryContainer : palette.surface,
+                  borderWidth: 1,
+                  borderColor: qStatus === st ? palette.primary : palette.border,
+                }}
+              >
+                <Text
+                  style={{
+                    color: qStatus === st ? palette.primary : palette.foreground,
+                    fontWeight: "700",
+                  }}
+                >
+                  {st}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
       {kind !== "batches" && (
         <>
           <Text style={{ color: palette.foreground, fontWeight: "800", fontSize: 17 }}>

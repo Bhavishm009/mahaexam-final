@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { addDraftQuestions, removeDraftQuestion } from "@/lib/exam-draft-service";
 async function s() {
-  return verifySessionToken((await cookies()).get(COOKIE)?.value);
+  return getSessionFromRequest();
 }
 export async function POST(request, { params }) {
   const session = await s();

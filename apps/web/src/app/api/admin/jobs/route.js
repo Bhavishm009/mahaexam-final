@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import {
   getAllJobAlerts,
   getJobAlertById,
@@ -32,7 +31,7 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || !["SUPER_ADMIN", "COACHING_ADMIN"].includes(session.role)) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -121,7 +120,7 @@ export async function POST(req) {
 }
 
 export async function PUT(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || !["SUPER_ADMIN", "COACHING_ADMIN"].includes(session.role)) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
@@ -150,7 +149,7 @@ export async function PUT(req) {
 }
 
 export async function DELETE(req) {
-  const session = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const session = await getSessionFromRequest();
   if (!session || !["SUPER_ADMIN", "COACHING_ADMIN"].includes(session.role)) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }

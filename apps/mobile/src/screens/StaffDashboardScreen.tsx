@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useApp } from "../context/AppContext";
 import { api } from "../services/api";
+import { getCached, setCached } from "../services/cache";
 import { ClayCard } from "../components/ClayUI";
 import type { AdminStatsDto } from "@mahaexam/shared";
 
@@ -28,32 +29,50 @@ export function StaffDashboardScreen() {
   const [error, setError] = useState("");
   const t = (en: string, mr: string) => (isMarathi ? mr : en);
   const isPlatform = user?.role === "SUPER_ADMIN";
+  const cacheKey = `staff_dash:${user?.role || "staff"}`;
 
-  const load = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    setError("");
-    try {
-      if (user?.role === "SUPER_ADMIN") {
-        const data = await api.fetchAdminStats(token);
-        setPlatform(data);
-        setAcademy(null);
+  const load = useCallback(
+    async (force = false) => {
+      if (!token) return;
+      const cached = getCached<{ platform: AdminStatsDto | null; academy: AcademySummary | null }>(
+        cacheKey,
+        20_000,
+      );
+      if (cached) {
+        setPlatform(cached.value.platform);
+        setAcademy(cached.value.academy);
+        if (cached.fresh && !force) return;
       } else {
-        const data = await api.workspaceRequest<AcademySummary>(token, "/api/coaching/dashboard");
-        setAcademy(data);
-        setPlatform(null);
+        setLoading(true);
       }
-    } catch (e) {
-      setPlatform(null);
-      setAcademy(null);
-      setError(e instanceof Error ? e.message : "Unable to load analytics.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token, user?.role]);
+      setError("");
+      try {
+        if (user?.role === "SUPER_ADMIN") {
+          const data = await api.fetchAdminStats(token);
+          setPlatform(data);
+          setAcademy(null);
+          setCached(cacheKey, { platform: data, academy: null });
+        } else {
+          const data = await api.workspaceRequest<AcademySummary>(token, "/api/coaching/dashboard");
+          setAcademy(data);
+          setPlatform(null);
+          setCached(cacheKey, { platform: null, academy: data });
+        }
+      } catch (e) {
+        if (!cached) {
+          setPlatform(null);
+          setAcademy(null);
+          setError(e instanceof Error ? e.message : "Unable to load analytics.");
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, token, user?.role],
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
 
   const metrics: ChartItem[] = platform
@@ -121,7 +140,11 @@ export function StaffDashboardScreen() {
     <ScrollView
       contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }}
       refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={load} tintColor={palette.primary} />
+        <RefreshControl
+          refreshing={loading}
+          onRefresh={() => void load(true)}
+          tintColor={palette.primary}
+        />
       }
     >
       <View style={{ gap: 4 }}>
@@ -147,7 +170,7 @@ export function StaffDashboardScreen() {
             {t("Analytics unavailable", "विश्लेषण उपलब्ध नाही")}
           </Text>
           <Text
-            onPress={load}
+            onPress={() => void load(true)}
             accessibilityRole="button"
             style={{ color: palette.primary, paddingVertical: 8 }}
           >

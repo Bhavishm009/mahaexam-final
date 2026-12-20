@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 export async function GET() {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || !["COACHING_ADMIN"].includes(s.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -14,7 +13,7 @@ export async function GET() {
   });
 }
 export async function POST(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+  const s = await getSessionFromRequest();
   if (!s || s.role !== "COACHING_ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

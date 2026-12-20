@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { RETENTION_HOURS, pruneExpiredLogs } from "@/lib/logger";
 
 export async function GET(request) {
   try {
-    const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    const s = await getSessionFromRequest();
     if (!s || !["SUPER_ADMIN", "ADMIN"].includes(s.role)) {
       return NextResponse.json(
         { error: "Forbidden: Super Admin access required" },
@@ -158,7 +157,7 @@ export async function GET(request) {
 
 export async function DELETE(request) {
   try {
-    const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
+    const s = await getSessionFromRequest();
     if (!s || s.role !== "SUPER_ADMIN") {
       return NextResponse.json(
         { error: "Forbidden: Only Super Admin can clear or prune logs" },
