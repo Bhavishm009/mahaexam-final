@@ -9,6 +9,8 @@ export function UpdatesScreen() {
     palette,
     isMarathi,
     installedVersion,
+    notifPermissionGranted,
+    requestOsNotificationPermission,
     updateManifest,
     checkingUpdate,
     downloadProgress,
@@ -45,6 +47,22 @@ export function UpdatesScreen() {
               ? "तुम्ही MahaExam ची नवीनतम आवृत्ती वापरत आहात."
               : "You are on the latest release of MahaExam."}
         </Text>
+
+        {!notifPermissionGranted && (
+          <View style={{ marginTop: 12, gap: 8 }}>
+            <Text style={{ color: palette.mutedForeground, fontSize: 13 }}>
+              {isMarathi
+                ? "नवीन आवृत्तीची सूचना मिळवण्यासाठी सूचना सुरू करा."
+                : "Enable notifications to receive alerts about new releases."}
+            </Text>
+            <ClayButton
+              title={isMarathi ? "सूचना सुरू करा" : "Enable update notifications"}
+              onPress={async () => {
+                if (await requestOsNotificationPermission()) await checkForUpdates(true);
+              }}
+            />
+          </View>
+        )}
 
         {updateError ? (
           <Text style={{ fontSize: 12, color: palette.danger, marginTop: 6, fontWeight: "700" }}>

@@ -259,12 +259,11 @@ export function PublicNavbar() {
             {t.navBlogs}
           </Link>
           <a
-            href="/downloads/mahaexam-latest.apk"
-            download="MahaExam.apk"
+            href="/download"
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1E3A8A] transition hover:bg-[#DBEAFE] dark:bg-[#111C33] dark:text-blue-300 dark:hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5 text-[#EA580C]" />
-            <span>Android App</span>
+            <span>Download APK</span>
           </a>
         </nav>
 
@@ -409,6 +408,18 @@ export function PublicNavbar() {
               >
                 <BookOpen className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
                 <span>{t.navBlogs}</span>
+              </Link>
+
+              <Link
+                href="/download"
+                prefetch={false}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 rounded-2xl bg-blue-50 px-3.5 py-3 text-sm font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200"
+              >
+                <Download className="h-4 w-4" />
+                <span>
+                  {language === "mr" ? "Android APK डाउनलोड करा" : "Download Android APK"}
+                </span>
               </Link>
 
               {/* Mobile Auth Actions - rendered instantly without pulsing skeleton */}

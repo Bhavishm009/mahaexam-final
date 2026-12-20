@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Alert, useColorScheme } from "react-native";
+import { Alert, AppState, useColorScheme } from "react-native";
 import * as Notifications from "expo-notifications";
 import {
   hasPermission,
@@ -18,6 +18,7 @@ import {
 } from "@mahaexam/shared";
 import { api } from "../services/api";
 import { storage } from "../services/storage";
+import { notifyForAvailableUpdate, registerReleaseChecks } from "../services/update-check";
 import { DarkPalette, LightPalette, type ThemePalette } from "../theme/tokens";
 import {
   CHANNELS,
@@ -168,7 +169,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [pendingMfaTicket, setPendingMfaTicket] = useState<string | null>(null);
   const pendingExamIdRef = useRef<string | null>(null);
-  const lastNotifiedUpdateRef = useRef<number>(0);
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<UserDto | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -315,25 +315,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await checkOtaUpdateSilently();
         const manifest = await api.checkAppVersion(installedVersion.versionCode);
         setUpdateManifest(manifest);
-        if (
-          manifest.updateAvailable &&
-          lastNotifiedUpdateRef.current !== manifest.latestVersionCode
-        ) {
-          lastNotifiedUpdateRef.current = manifest.latestVersionCode;
-          await requestNotificationPermission().catch(() => false);
-          await showLocalNotification({
-            title:
-              language === "mr"
-                ? `MahaExam नवीन अपडेट (v${manifest.latestVersionName})`
-                : `MahaExam Update Ready (v${manifest.latestVersionName})`,
-            body:
-              language === "mr"
-                ? manifest.releaseNotesMr || manifest.releaseNotes
-                : manifest.releaseNotes,
-            channelId: CHANNELS.UPDATES,
-            tab: "profile",
-          });
-        }
+        await notifyForAvailableUpdate(manifest).catch(() => {});
         if (!silent && !manifest.updateAvailable) {
           Alert.alert(
             language === "mr" ? "अ‍ॅप अद्ययावत आहे" : "Up to Date",
@@ -356,6 +338,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     (async () => {
       await setupNotificationChannels();
+      void registerReleaseChecks();
       const [lang, theme, rm, session, permGranted] = await Promise.all([
         storage.getLanguage(),
         storage.getThemeMode(),
@@ -410,6 +393,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sub.remove();
     };
   }, [checkForUpdates, refreshExams, refreshJobsAndBlogs]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void checkForUpdates(true);
+    });
+    return () => subscription.remove();
+  }, [checkForUpdates]);
 
   // Auto-sync user data & poll notifications when logged in
   useEffect(() => {

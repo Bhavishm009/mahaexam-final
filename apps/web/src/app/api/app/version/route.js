@@ -3,13 +3,14 @@ import fs from "fs";
 import path from "path";
 import { getSessionFromRequest } from "@/lib/auth";
 import { getBaseUrl } from "@/lib/base-url";
+import bundledManifest from "../../../../../public/downloads/version.json";
 
 export const dynamic = "force-dynamic";
 
 function readReleaseManifest() {
   const baseUrl = getBaseUrl();
   const manifestPath = path.join(process.cwd(), "public", "downloads", "version.json");
-  let fileManifest = {};
+  let fileManifest = bundledManifest;
   try {
     if (fs.existsSync(manifestPath)) {
       fileManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));

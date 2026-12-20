@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { fileHash, mobileSourceHash } from "./mobile-release-hash.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const android = path.join(root, "apps/mobile/android");
@@ -34,6 +35,8 @@ writeFileSync(manifestPath, JSON.stringify({
   latestVersionCode: code,
   latestVersionName: name,
   fileSizeBytes: size,
+  mobileSourceHash: mobileSourceHash(root),
+  apkSha256: fileHash(apk),
   publishedAt: new Date().toISOString(),
   releaseNotes: process.env.ANDROID_RELEASE_NOTES || `MahaExam ${name}: New Android release.`,
   releaseNotesMr: process.env.ANDROID_RELEASE_NOTES_MR || `MahaExam ${name}: नवीन अँड्रॉइड आवृत्ती.`,

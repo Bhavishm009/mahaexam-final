@@ -75,14 +75,13 @@ export function HeroCta() {
         <LinkSpinner />
         <ArrowRight className="h-4 w-4" />
       </Link>
-      <a
-        href="/downloads/mahaexam-latest.apk"
-        download="MahaExam.apk"
+      <Link
+        href="/download"
         className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1E3A8A] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors duration-100 hover:bg-[#172554] sm:px-7 sm:py-4 sm:text-base"
       >
         <Download className="h-5 w-5" />
         <span>Download Android App (.apk)</span>
-      </a>
+      </Link>
       <Link
         href="/coaching/register"
         className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-[#1E3A8A] shadow-sm transition-colors duration-100 hover:bg-slate-100 sm:px-7 sm:py-4 sm:text-base dark:border-slate-700 dark:bg-[#111C33] dark:text-slate-100 dark:hover:bg-slate-800"

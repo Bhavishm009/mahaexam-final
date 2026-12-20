@@ -104,8 +104,7 @@ export function PublicFooter() {
             </p>
             <div className="pt-1">
               <a
-                href="/downloads/mahaexam-latest.apk"
-                download="MahaExam.apk"
+                href="/download"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#1E3A8A] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#172554]"
               >
                 <Download className="h-4 w-4 text-[#F97316]" />

@@ -21,6 +21,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npm run mobile:release:check
       - run: npx prisma validate
       - run: npm run lint --if-present
       - run: npm test --if-present
