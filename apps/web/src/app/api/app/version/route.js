@@ -50,7 +50,7 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const currentCode = Number(searchParams.get("versionCode") || 0);
   const manifest = readReleaseManifest();
-  void cacheGetOrSet(`release_announce_v1:${manifest.latestVersionCode}`, 600, async () => {
+  void cacheGetOrSet(`release_announce_v1:${manifest.latestVersionCode}`, 120, async () => {
     await announceRelease(manifest).catch(() => null);
     return { ok: true };
   }).catch(() => {});

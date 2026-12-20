@@ -51,10 +51,10 @@ export async function POST(request) {
           email: cleanEmail,
           otpHash: hashResetOtp(cleanEmail, otp),
           createdAt: Date.now(),
-          expiresAt: Date.now() + 10 * 60 * 1000,
+          expiresAt: Date.now() + 5 * 60 * 1000,
           attempts: 0,
         },
-        600,
+        300,
       );
 
       const mailRes = await sendOtpEmail({

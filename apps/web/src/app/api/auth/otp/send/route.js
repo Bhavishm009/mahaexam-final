@@ -30,7 +30,7 @@ export async function POST(request) {
     }
 
     const otp = String(crypto.randomInt(100000, 999999));
-    const expiresAt = Date.now() + 10 * 60 * 1000;
+    const expiresAt = Date.now() + 5 * 60 * 1000;
 
     await redisSet(
       key,
@@ -40,7 +40,7 @@ export async function POST(request) {
         createdAt: Date.now(),
         attempts: 0,
       },
-      600,
+      300,
     );
 
     await sendOtpEmail({

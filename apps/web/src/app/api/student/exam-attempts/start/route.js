@@ -52,7 +52,7 @@ export async function POST(request) {
     // Fetch cached flat ExamQuestionSnapshot paper (falls back to ExamQuestion join only if snapshots absent)
     const { data: examPaper, cacheHit } = await cacheGetOrSet(
       `exam_paper_v2:${realExamId}`,
-      300,
+      120,
       async () => {
         const [examMeta, snapshots] = await Promise.all([
           prisma.exam.findUnique({

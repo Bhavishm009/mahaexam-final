@@ -80,7 +80,7 @@ export async function GET(request) {
       authHeader.startsWith("Bearer ") || cookieHeader.includes("mahaexam_session");
 
     const [{ data: baseExams, cacheHit }, session] = await Promise.all([
-      cacheGetOrSet("public_exams_catalog_v1", 60, loadCatalogWithNextCache),
+      cacheGetOrSet("public_exams_catalog_v1", 45, loadCatalogWithNextCache),
       hasAuthCandidate ? getSessionFromRequest(request).catch(() => null) : Promise.resolve(null),
     ]);
 

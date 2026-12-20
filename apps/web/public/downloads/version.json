@@ -1,14 +1,14 @@
 {
   "appId": "com.mahaexam.app",
-  "latestVersionCode": 19,
-  "latestVersionName": "1.5.1",
+  "latestVersionCode": 20,
+  "latestVersionName": "1.6.0",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "apkUrl": "https://mahaexam-final.vercel.app/downloads/mahaexam-latest.apk",
-  "releaseNotes": "MahaExam 1.5.1: Guest browsing, 50-100Q mock exams, In-App Razorpay UPI/Card checkout & reliable OTA updater.",
-  "releaseNotesMr": "MahaExam 1.5.1: थेट परीक्षा ब्राउझिंग, ५०-१०० प्रश्न संच, अ‍ॅपमध्ये Razorpay पेमेंट आणि विश्वासार्ह अ‍ॅप अपडेट.",
-  "fileSizeBytes": 34984225,
-  "publishedAt": "2026-12-20T14:36:08.073Z",
-  "mobileSourceHash": "135229a54ca59aacb4c284346bc8a88b4a16c950f0573cd718f0b492d285d90b",
-  "apkSha256": "64ad4d94dfa0bff899af80450792aeb7d5a1d4f3ec07c97f8fe08b8128aa0694"
+  "releaseNotes": "MahaExam 1.6.0: Fingerprint/Biometric Passkey sign-in, App Lock, Forgot Password OTP reset & Razorpay checkout.",
+  "releaseNotesMr": "MahaExam 1.6.0: फिंगरप्रिंट/बायोमेट्रिक पासकी लॉगिन, अ‍ॅप लॉक, पासवर्ड रिसेट आणि Razorpay पेमेंट.",
+  "fileSizeBytes": 35157922,
+  "publishedAt": "2026-12-20T14:59:34.770Z",
+  "mobileSourceHash": "e1599b86bb84f578118026e2c024ce97c698ce614e675c38aa28b9003b446b76",
+  "apkSha256": "cd0a5addfd7a07b93e13ae9ba8f2a25c0cdc6cd6f58080c1daad1beb8e2d09c0"
 }

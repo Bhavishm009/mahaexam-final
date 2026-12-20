@@ -107,15 +107,16 @@ export async function redisGet(key) {
 }
 
 export async function redisSet(key, value, ttlSeconds = 60) {
+  const safeTtl = Math.max(1, Math.min(Number(ttlSeconds || 60), 300));
   const serialized = typeof value === "string" ? value : JSON.stringify(value);
   pruneLocalCacheIfNeeded();
   memoryCache.set(key, {
     value,
-    expiresAt: Date.now() + Math.min(ttlSeconds, 60) * 1000,
+    expiresAt: Date.now() + Math.min(safeTtl, 45) * 1000,
   });
 
   if (isRedisConfigured()) {
-    await upstashCommand(["SET", key, serialized, "EX", String(Math.max(1, ttlSeconds))]);
+    await upstashCommand(["SET", key, serialized, "EX", String(safeTtl)]);
   }
   return true;
 }
@@ -146,7 +147,11 @@ export async function cacheGetOrSet(key, ttlSeconds, loader) {
         const fresh = await loader();
         if (fresh !== null && fresh !== undefined) {
           await redisSet(key, fresh, ttlSeconds);
-          await redisSet(`${key}:stale`, fresh, Math.max(ttlSeconds * 10, 3600));
+          await redisSet(
+            `${key}:stale`,
+            fresh,
+            Math.min(Math.max(Number(ttlSeconds || 60) * 2, 60), 180),
+          );
         }
         return fresh;
       } catch (err) {

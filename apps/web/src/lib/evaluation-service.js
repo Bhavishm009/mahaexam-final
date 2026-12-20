@@ -6,7 +6,7 @@ const acc = (correct, wrong) =>
   correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 10000) / 100 : 0;
 
 async function getCachedExamEvalKey(examId) {
-  const { data } = await cacheGetOrSet(`exam_eval_key_v1:${examId}`, 600, async () => {
+  const { data } = await cacheGetOrSet(`exam_eval_key_v1:${examId}`, 120, async () => {
     const eqRows = await prisma.examQuestion.findMany({
       where: { examId },
       orderBy: { questionOrder: "asc" },

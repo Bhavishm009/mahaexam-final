@@ -2,20 +2,13 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import {
-  GraduationCap,
-  ArrowRight,
-  Building2,
-  LayoutDashboard,
-  BookOpen,
-  Download,
-} from "lucide-react";
+import { GraduationCap, ArrowRight, Building2, LayoutDashboard, BookOpen } from "lucide-react";
 import { LinkSpinner } from "@/components/link-spinner";
 import { useLanguage } from "@/components/language-provider";
 import { useAuth } from "@/components/auth-provider";
 
 /**
- * HeroCta — Hero call-to-action buttons with calm Sahyadri actions & Android APK download.
+ * HeroCta — Hero call-to-action buttons with calm Sahyadri primary actions.
  */
 export function HeroCta() {
   const { t } = useLanguage();
@@ -52,14 +45,6 @@ export function HeroCta() {
           <BookOpen className="h-5 w-5 text-[#1E3A8A] dark:text-blue-400" />
           <span>सर्व उपलब्ध परीक्षा (All Exams)</span>
         </Link>
-        <a
-          href="/downloads/mahaexam-latest.apk"
-          download="MahaExam.apk"
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1E3A8A] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors duration-100 hover:bg-[#172554] sm:px-7 sm:py-4 sm:text-base"
-        >
-          <Download className="h-5 w-5" />
-          <span>Android App (.apk)</span>
-        </a>
       </div>
     );
   }
@@ -74,13 +59,6 @@ export function HeroCta() {
         <span>{t.heroCtaMock}</span>
         <LinkSpinner />
         <ArrowRight className="h-4 w-4" />
-      </Link>
-      <Link
-        href="/download"
-        className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#1E3A8A] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition-colors duration-100 hover:bg-[#172554] sm:px-7 sm:py-4 sm:text-base"
-      >
-        <Download className="h-5 w-5" />
-        <span>Download Android App (.apk)</span>
       </Link>
       <Link
         href="/coaching/register"

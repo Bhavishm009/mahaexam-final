@@ -15,7 +15,6 @@ import {
   LogOut,
   User as UserIcon,
   Bell,
-  Download,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useLanguage } from "@/components/language-provider";
@@ -258,13 +257,6 @@ export function PublicNavbar() {
           >
             {t.navBlogs}
           </Link>
-          <a
-            href="/download"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EFF6FF] px-3 py-2 text-xs font-bold text-[#1E3A8A] transition hover:bg-[#DBEAFE] dark:bg-[#111C33] dark:text-blue-300 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5 text-[#EA580C]" />
-            <span>Download APK</span>
-          </a>
         </nav>
 
         {/* Action Buttons, Language Toggle & Theme Toggle */}
@@ -282,34 +274,30 @@ export function PublicNavbar() {
 
           <ThemeToggle />
 
-          {pathname === "/" && !user ? null : (
-            <>
-              {/* Desktop Auth Controls wrapped in Suspense with instant public fallback */}
-              <Suspense
-                fallback={
-                  <PublicDefaultAuthActions
-                    isLoginPage={isLoginPage}
-                    isRegisterPage={isRegisterPage}
-                    t={t}
-                  />
-                }
-              >
-                <NavbarAuthControls
-                  user={user}
-                  logout={logout}
-                  userMenuOpen={userMenuOpen}
-                  setUserMenuOpen={setUserMenuOpen}
-                  userMenuRef={userMenuRef}
-                  dashboardHref={dashboardHref}
-                  profileHref={profileHref}
-                  isLoginPage={isLoginPage}
-                  isRegisterPage={isRegisterPage}
-                  language={language}
-                  t={t}
-                />
-              </Suspense>
-            </>
-          )}
+          {/* Desktop Auth Controls wrapped in Suspense with instant public fallback */}
+          <Suspense
+            fallback={
+              <PublicDefaultAuthActions
+                isLoginPage={isLoginPage}
+                isRegisterPage={isRegisterPage}
+                t={t}
+              />
+            }
+          >
+            <NavbarAuthControls
+              user={user}
+              logout={logout}
+              userMenuOpen={userMenuOpen}
+              setUserMenuOpen={setUserMenuOpen}
+              userMenuRef={userMenuRef}
+              dashboardHref={dashboardHref}
+              profileHref={profileHref}
+              isLoginPage={isLoginPage}
+              isRegisterPage={isRegisterPage}
+              language={language}
+              t={t}
+            />
+          </Suspense>
         </div>
 
         {/* Mobile controls */}
@@ -408,18 +396,6 @@ export function PublicNavbar() {
               >
                 <BookOpen className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
                 <span>{t.navBlogs}</span>
-              </Link>
-
-              <Link
-                href="/download"
-                prefetch={false}
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 rounded-2xl bg-blue-50 px-3.5 py-3 text-sm font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-200"
-              >
-                <Download className="h-4 w-4" />
-                <span>
-                  {language === "mr" ? "Android APK डाउनलोड करा" : "Download Android APK"}
-                </span>
               </Link>
 
               {/* Mobile Auth Actions - rendered instantly without pulsing skeleton */}
