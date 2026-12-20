@@ -399,8 +399,16 @@ export function ExamRowCard({
           </Text>
         </View>
         <AnimatedLiveBadge
-          label={exam.isFree ? "FREE" : `₹${exam.price}`}
-          color={palette.success}
+          label={
+            exam.isFree
+              ? "FREE"
+              : exam.isPurchased
+                ? isMarathi
+                  ? "अनलॉक्ड"
+                  : "UNLOCKED"
+                : `₹${exam.price}`
+          }
+          color={exam.isFree || exam.isPurchased ? palette.success : palette.secondary}
         />
       </View>
 
@@ -439,7 +447,12 @@ export function ExamRowCard({
           disabled={(!canAttempt && isLoggedIn) || starting}
           onPress={() => (isLoggedIn ? onStart() : openAuthPrompt(exam.id))}
           style={{
-            backgroundColor: canAttempt || !isLoggedIn ? palette.primary : palette.muted,
+            backgroundColor:
+              !exam.isFree && exam.price > 0 && !exam.isPurchased
+                ? palette.secondary
+                : canAttempt || !isLoggedIn
+                  ? palette.primary
+                  : palette.muted,
             minHeight: 44,
             paddingHorizontal: 14,
             paddingVertical: 9,
@@ -462,12 +475,20 @@ export function ExamRowCard({
                 ? "सुरू..."
                 : "Loading..."
               : !isLoggedIn
-                ? isMarathi
-                  ? "लॉगिन करून सोडवा"
-                  : "Sign in to attempt"
-                : isMarathi
-                  ? "सोडवा"
-                  : "Attempt"}
+                ? !exam.isFree && exam.price > 0
+                  ? isMarathi
+                    ? `लॉगिन • ₹${exam.price}`
+                    : `Sign in • ₹${exam.price}`
+                  : isMarathi
+                    ? "लॉगिन करून सोडवा"
+                    : "Sign in to attempt"
+                : !exam.isFree && exam.price > 0 && !exam.isPurchased
+                  ? isMarathi
+                    ? `₹${exam.price} अनलॉक`
+                    : `Unlock ₹${exam.price}`
+                  : isMarathi
+                    ? "सोडवा"
+                    : "Attempt"}
           </Text>
           {!starting ? (
             <ArrowRight

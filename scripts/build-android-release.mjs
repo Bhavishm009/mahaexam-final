@@ -20,25 +20,38 @@ if (code <= manifest.latestVersionCode) {
   throw new Error("Increase the Android version code before publishing a new release.");
 }
 const windows = process.platform === "win32";
-const build = spawnSync(windows ? (process.env.ComSpec || "cmd.exe") : "./gradlew",
-  windows ? ["/d", "/c", "gradlew.bat", ":app:assembleRelease"] : [":app:assembleRelease"], {
+const build = spawnSync(
+  windows ? process.env.ComSpec || "cmd.exe" : "./gradlew",
+  windows ? ["/d", "/c", "gradlew.bat", ":app:assembleRelease"] : [":app:assembleRelease"],
+  {
     cwd: android,
     stdio: "inherit",
-  });
+  },
+);
 if (build.error) throw build.error;
 if (build.status !== 0) process.exit(build.status || 1);
 const apk = path.join(android, "app/build/outputs/apk/release/app-release.apk");
 const size = statSync(apk).size;
 copyFileSync(apk, path.join(downloads, "mahaexam-latest.apk"));
-writeFileSync(manifestPath, JSON.stringify({
-  ...manifest,
-  latestVersionCode: code,
-  latestVersionName: name,
-  fileSizeBytes: size,
-  mobileSourceHash: mobileSourceHash(root),
-  apkSha256: fileHash(apk),
-  publishedAt: new Date().toISOString(),
-  releaseNotes: process.env.ANDROID_RELEASE_NOTES || `MahaExam ${name}: New Android release.`,
-  releaseNotesMr: process.env.ANDROID_RELEASE_NOTES_MR || `MahaExam ${name}: नवीन अँड्रॉइड आवृत्ती.`,
-}, null, 2) + "\n");
-console.log("Release APK and version manifest updated in apps/web/public/downloads. Deploy the web app to publish.");
+writeFileSync(
+  manifestPath,
+  JSON.stringify(
+    {
+      ...manifest,
+      latestVersionCode: code,
+      latestVersionName: name,
+      fileSizeBytes: size,
+      mobileSourceHash: mobileSourceHash(root),
+      apkSha256: fileHash(apk),
+      publishedAt: new Date().toISOString(),
+      releaseNotes: process.env.ANDROID_RELEASE_NOTES || `MahaExam ${name}: New Android release.`,
+      releaseNotesMr:
+        process.env.ANDROID_RELEASE_NOTES_MR || `MahaExam ${name}: नवीन अँड्रॉइड आवृत्ती.`,
+    },
+    null,
+    2,
+  ) + "\n",
+);
+console.log(
+  "Release APK and version manifest updated in apps/web/public/downloads. Deploy the web app to publish.",
+);

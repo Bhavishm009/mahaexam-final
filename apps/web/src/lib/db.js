@@ -10,9 +10,11 @@ function createClient(url) {
   if (!url) return null;
   let tunedUrl = url;
 
-  // Safe connection limit: 5 in development, 10 in production with PgBouncer
+  // Safe connection limit: 1 per serverless Vercel instance (Supabase PgBouncer best practice), 10 on persistent node, 5 in dev
+  const defaultProdLimit = process.env.VERCEL ? "1" : "10";
   const targetLimit =
-    process.env.DB_CONNECTION_LIMIT || (process.env.NODE_ENV === "production" ? "10" : "5");
+    process.env.DB_CONNECTION_LIMIT ||
+    (process.env.NODE_ENV === "production" ? defaultProdLimit : "5");
   if (tunedUrl.includes("connection_limit=")) {
     tunedUrl = tunedUrl.replace(/connection_limit=\d+/, `connection_limit=${targetLimit}`);
   } else {

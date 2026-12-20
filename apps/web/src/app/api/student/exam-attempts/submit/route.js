@@ -1,8 +1,11 @@
+import crypto from "node:crypto";
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { submitSecureAttempt } from "@/lib/secure-exam-service";
 import { evaluateAttempt, rankResult } from "@/lib/evaluation-service";
+import { distributedRateLimit } from "@/lib/rate-limit";
 import { logError } from "@/lib/logger";
 
 export async function POST(request) {
@@ -16,6 +19,11 @@ export async function POST(request) {
       return NextResponse.json({ error: "Student login required" }, { status: 401 });
     }
 
+    const rl = await distributedRateLimit(`secure-submit:${s.sub}`, 20, 60000);
+    if (!rl.ok) {
+      return NextResponse.json({ error: "Too many submit requests." }, { status: 429 });
+    }
+
     const body = await request.json().catch(() => ({}));
     const { attemptId, answers = {}, violations = 0, autoSubmitted = false } = body;
 
@@ -23,32 +31,25 @@ export async function POST(request) {
       return NextResponse.json({ error: "Attempt ID is required" }, { status: 400 });
     }
 
-    // Save all submitted answers into ExamAttemptAnswer and AttemptAnswer
-    const answerEntries = Object.entries(answers).filter(([, optionId]) => optionId);
-    const batchSize = 4;
-    for (let offset = 0; offset < answerEntries.length; offset += batchSize) {
-      await Promise.all(
-        answerEntries.slice(offset, offset + batchSize).map(([questionId, optionId]) =>
-          prisma.examAttemptAnswer.upsert({
-            where: {
-              attemptId_questionId: {
-                attemptId,
-                questionId,
-              },
-            },
-            update: {
-              optionId: String(optionId),
-              answeredAt: new Date(),
-            },
-            create: {
-              attemptId,
-              questionId,
-              optionId: String(optionId),
-              answeredAt: new Date(),
-            },
-          }),
-        ),
+    // Single SQL bulk UPSERT for up to 100+ answers in one DB round-trip (eliminates 25 sequential loops)
+    const answerEntries = Object.entries(answers).filter(
+      ([questionId, optionId]) => questionId && optionId,
+    );
+    if (answerEntries.length > 0) {
+      const now = new Date();
+      const valueRows = answerEntries.map(
+        ([questionId, optionId]) =>
+          Prisma.sql`(${crypto.randomUUID()}, ${attemptId}, ${String(questionId)}, ${String(optionId)}, ${now}, ${now})`,
       );
+      await prisma.$executeRaw`
+        INSERT INTO "ExamAttemptAnswer" ("id", "attemptId", "questionId", "optionId", "answeredAt", "updatedAt")
+        VALUES ${Prisma.join(valueRows)}
+        ON CONFLICT ("attemptId", "questionId")
+        DO UPDATE SET
+          "optionId" = EXCLUDED."optionId",
+          "answeredAt" = EXCLUDED."answeredAt",
+          "updatedAt" = EXCLUDED."updatedAt"
+      `;
     }
     timings.answers = performance.now() - phase;
     phase = performance.now();

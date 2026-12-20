@@ -1,4 +1,5 @@
 import { announceRelease } from "@/lib/release-announcement";
+import { cacheGetOrSet } from "@/lib/redis";
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
@@ -45,10 +46,14 @@ function readReleaseManifest() {
 }
 
 export async function GET(request) {
+  const started = performance.now();
   const { searchParams } = new URL(request.url);
   const currentCode = Number(searchParams.get("versionCode") || 0);
   const manifest = readReleaseManifest();
-  await announceRelease(manifest).catch(() => null);
+  void cacheGetOrSet(`release_announce_v1:${manifest.latestVersionCode}`, 600, async () => {
+    await announceRelease(manifest).catch(() => null);
+    return { ok: true };
+  }).catch(() => {});
   const updateAvailable = currentCode > 0 && manifest.latestVersionCode > currentCode;
   const forceRequired =
     manifest.forceUpdate || (currentCode > 0 && currentCode < manifest.minSupportedVersionCode);
@@ -60,7 +65,12 @@ export async function GET(request) {
       updateAvailable,
       forceUpdate: forceRequired,
     },
-    { headers: { "Cache-Control": "no-store, max-age=0" } },
+    {
+      headers: {
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        "Server-Timing": `version;dur=${(performance.now() - started).toFixed(1)}`,
+      },
+    },
   );
 }
 

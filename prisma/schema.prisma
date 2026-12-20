@@ -440,6 +440,7 @@ model ExamAttempt {
   resultSummary     ExamResultSummary?  @relation("ExamResultSummaryAttempt")
 
   @@index([examId, studentId])
+  @@index([studentId, examId, status])
 }
 
 model AttemptQuestion {
@@ -973,6 +974,7 @@ model ExamResultSummary {
   chapterBreakdown ExamResultChapter[]
 
   @@index([examId, obtainedMarks])
+  @@index([studentId, evaluatedAt])
 }
 
 model ExamResultSubject {
@@ -1172,6 +1174,7 @@ model ExamQuestionSnapshot {
   exam             Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
 
   @@unique([examId, position])
+  @@index([examId, sourceQuestionId])
 }
 
 model ExamSection {

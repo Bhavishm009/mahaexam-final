@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { verifyCheckoutSignature, razorpayRequest } from "@/lib/razorpay";
 
+const ALLOWED_BUYER_ROLES = ["STUDENT", "SUPER_ADMIN", "ADMIN", "COACHING_ADMIN", "TEACHER"];
+
 export async function POST(request) {
-  const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
-  if (!s || s.role !== "STUDENT") {
+  const s = await getSessionFromRequest(request);
+  if (!s || !s.sub || !ALLOWED_BUYER_ROLES.includes(s.role)) {
     return NextResponse.json({ error: "Student login required" }, { status: 401 });
   }
   try {
@@ -36,7 +37,7 @@ export async function POST(request) {
           paidAt: payment.status === "captured" ? new Date() : null,
         },
       });
-      if (payment.status === "captured" && po.examId) {
+      if (["captured", "authorized"].includes(payment.status) && po.examId) {
         await tx.examPurchase.upsert({
           where: { userId_examId: { userId: s.sub, examId: po.examId } },
           update: {
@@ -58,19 +59,19 @@ export async function POST(request) {
           where: { studentId_examId: { studentId: s.sub, examId: po.examId } },
           update: {
             status: "ACTIVE",
-            source: "PURCHASED",
+            source: "PAYMENT",
           },
           create: {
             studentId: s.sub,
             examId: po.examId,
             status: "ACTIVE",
-            source: "PURCHASED",
+            source: "PAYMENT",
           },
         });
       }
       return updated;
     });
-    return NextResponse.json({ success: true, status: result.status });
+    return NextResponse.json({ success: true, status: result.status, examId: po.examId });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 400 });
   }

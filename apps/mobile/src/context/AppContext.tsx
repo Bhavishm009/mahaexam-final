@@ -34,6 +34,7 @@ import {
   downloadAndInstallApk,
   getInstalledVersionInfo,
 } from "../services/updater";
+import { type ActivePaymentOrder } from "../components/RazorpayModal";
 
 export type MainTab =
   | "home"
@@ -112,6 +113,14 @@ interface AppContextValue {
   attemptStarting: boolean;
   startingExamId: string | null;
   activeAttempt: ActiveAttemptState | null;
+  activePaymentOrder: ActivePaymentOrder | null;
+  paymentVerifying: boolean;
+  closePaymentModal: (reason?: string) => void;
+  confirmPaymentSuccess: (payload: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => Promise<void>;
   startExam: (examId: string) => Promise<void>;
   selectAnswer: (questionId: string, optionId: string) => void;
   toggleMarkForReview: (questionId: string) => void;
@@ -201,6 +210,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [attemptStarting, setAttemptStarting] = useState(false);
   const [startingExamId, setStartingExamId] = useState<string | null>(null);
   const [activeAttempt, setActiveAttempt] = useState<ActiveAttemptState | null>(null);
+  const [activePaymentOrder, setActivePaymentOrder] = useState<ActivePaymentOrder | null>(null);
+  const [paymentVerifying, setPaymentVerifying] = useState(false);
+
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = token;
 
   const [resultsLoading, setResultsLoading] = useState(false);
   const [results, setResults] = useState<ResultSummaryDto[]>([]);
@@ -250,10 +264,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user, permissions],
   );
 
-  const refreshExams = useCallback(async () => {
+  const refreshExams = useCallback(async (overrideToken?: string | null) => {
     setExamsLoading(true);
     try {
-      const resp = await api.fetchExams("all", "");
+      const authTok = overrideToken !== undefined ? overrideToken : tokenRef.current;
+      const resp = await api.fetchExams("all", "", authTok);
       setCategories(resp.categories || []);
       setExams(resp.exams || []);
     } catch {}
@@ -443,6 +458,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Auto-sync user data & poll notifications when logged in
   useEffect(() => {
     if (!token) return;
+    refreshExams(token);
     refreshResults();
     refreshNotifications();
     if (user?.role === "SUPER_ADMIN") refreshAdminConsole();
@@ -526,6 +542,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthModalOpen(false);
   }, []);
 
+  const closePaymentModal = useCallback((reason?: string) => {
+    setActivePaymentOrder(null);
+    setPaymentVerifying(false);
+    if (reason) {
+      Alert.alert("Payment Cancelled", reason);
+    }
+  }, []);
+
   const launchExamWithToken = useCallback(async (authToken: string, examId: string) => {
     setAttemptStarting(true);
     setStartingExamId(examId);
@@ -546,12 +570,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isSubmitting: false,
       });
     } catch (err: any) {
+      if (err?.status === 403 && err?.data?.reason === "PAYMENT_REQUIRED") {
+        try {
+          const order = await api.createRazorpayOrder(authToken, examId);
+          if (order.alreadyPurchased) {
+            const retryResp = await api.startExam(authToken, examId);
+            if (retryResp.attempt && retryResp.exam) {
+              setActiveAttempt({
+                attemptId: retryResp.attempt.id,
+                examId: retryResp.exam.id,
+                title: retryResp.exam.title,
+                durationMinutes: retryResp.exam.durationMinutes,
+                remainingSeconds: Math.max(10, retryResp.exam.durationMinutes) * 60,
+                questions: retryResp.exam.questions,
+                currentIndex: 0,
+                answers: retryResp.attempt.answers || {},
+                markedForReview: [],
+                isSyncing: false,
+                isSubmitting: false,
+              });
+              return;
+            }
+          }
+          if (!order.orderId || !order.keyId) {
+            throw new Error("Razorpay order could not be created.");
+          }
+          setActivePaymentOrder({
+            examId: order.examId || examId,
+            examTitle: order.examTitle || "Paid Mock Test",
+            orderId: order.orderId,
+            amount: Number(order.amount || 100),
+            currency: order.currency || "INR",
+            keyId: order.keyId,
+            userName: order.userName,
+            userEmail: order.userEmail,
+          });
+          return;
+        } catch (payErr: any) {
+          Alert.alert("Payment Error", payErr?.message || "Unable to open checkout.");
+          return;
+        }
+      }
       Alert.alert("Cannot Start Exam", err?.message || "Please try again.");
     } finally {
       setAttemptStarting(false);
       setStartingExamId(null);
     }
   }, []);
+
+  const confirmPaymentSuccess = useCallback(
+    async (payload: {
+      razorpay_order_id: string;
+      razorpay_payment_id: string;
+      razorpay_signature: string;
+    }) => {
+      const activeTok = tokenRef.current;
+      const currentOrder = activePaymentOrder;
+      if (!activeTok || !currentOrder) return;
+      setPaymentVerifying(true);
+      try {
+        await api.verifyRazorpayPayment(activeTok, payload);
+        setActivePaymentOrder(null);
+        setPaymentVerifying(false);
+        void refreshExams(activeTok);
+        void showLocalNotification({
+          title: "Exam Unlocked!",
+          body: `${currentOrder.examTitle} is now active. Starting exam...`,
+          channelId: CHANNELS.EXAMS,
+          tab: "exams",
+        }).catch(() => {});
+        await launchExamWithToken(activeTok, currentOrder.examId);
+      } catch (err: any) {
+        setPaymentVerifying(false);
+        Alert.alert("Verification Failed", err?.message || "Please contact support if deducted.");
+      }
+    },
+    [activePaymentOrder, launchExamWithToken, refreshExams],
+  );
 
   const finishAuthenticatedSession = async (sessionToken: string, sessionUser: UserDto) => {
     const permResp = await api.fetchPermissions(sessionToken).catch(() => null);
@@ -825,6 +920,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         attemptStarting,
         startingExamId,
         activeAttempt,
+        activePaymentOrder,
+        paymentVerifying,
+        closePaymentModal,
+        confirmPaymentSuccess,
         startExam,
         selectAnswer,
         toggleMarkForReview,

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { COOKIE, verifySessionToken } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { createRazorpayOrder, razorpayReady } from "@/lib/razorpay";
 
+const ALLOWED_BUYER_ROLES = ["STUDENT", "SUPER_ADMIN", "ADMIN", "COACHING_ADMIN", "TEACHER"];
+
 export async function POST(request) {
   try {
-    const s = await verifySessionToken((await cookies()).get(COOKIE)?.value);
-    if (!s || !s.sub || s.role !== "STUDENT") {
+    const s = await getSessionFromRequest(request);
+    if (!s || !s.sub || !ALLOWED_BUYER_ROLES.includes(s.role)) {
       return NextResponse.json({ error: "Student login required" }, { status: 401 });
     }
 

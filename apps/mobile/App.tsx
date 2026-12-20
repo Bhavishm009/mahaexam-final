@@ -7,6 +7,7 @@ import { AppProvider, useApp } from "./src/context/AppContext";
 import { AppDrawer, type DrawerDestination } from "./src/components/AppDrawer";
 import { UpdatesScreen } from "./src/screens/UpdatesScreen";
 import { AppHeader, BrandMark } from "./src/components/AppHeader";
+import { RazorpayModal } from "./src/components/RazorpayModal";
 import { AnimatedTabBar, type TabDef } from "./src/components/ClayUI";
 import { AuthScreen, SplashScreen } from "./src/screens/AuthScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -27,6 +28,10 @@ function MainShell() {
     authModalOpen,
     closeAuthPrompt,
     activeAttempt,
+    activePaymentOrder,
+    paymentVerifying,
+    closePaymentModal,
+    confirmPaymentSuccess,
     activeTab,
     setActiveTab,
     unreadCount,
@@ -328,6 +333,12 @@ function MainShell() {
           visible={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           onNavigate={navigateFromDrawer}
+        />
+        <RazorpayModal
+          order={activePaymentOrder}
+          verifying={paymentVerifying}
+          onSuccess={confirmPaymentSuccess}
+          onClose={closePaymentModal}
         />
       </View>
 

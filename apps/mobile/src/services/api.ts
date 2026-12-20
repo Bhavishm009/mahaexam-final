@@ -11,6 +11,8 @@ import {
   type JobAlertDto,
   type NotificationDto,
   type PermissionsResponse,
+  type RazorpayOrderDto,
+  type RazorpayVerifyPayload,
   type ResultDetailResponse,
   type ResultSummaryDto,
   type StartExamResponse,
@@ -55,7 +57,13 @@ async function request<T>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `Request failed (${res.status})`);
+    const err = new Error(data?.error || `Request failed (${res.status})`) as Error & {
+      status?: number;
+      data?: Record<string, unknown>;
+    };
+    err.status = res.status;
+    err.data = data;
+    throw err;
   }
   return data as T;
 }
@@ -142,13 +150,32 @@ export const api = {
     }).catch(() => ({ success: true }));
   },
 
-  fetchExams(category = "all", q = "") {
+  fetchExams(category = "all", q = "", token?: string | null) {
     const query = encodeURIComponent(q);
     return request<{
       success: boolean;
       categories: ExamCategoryDto[];
       exams: ExamItemDto[];
-    }>(`/api/exams?category=${encodeURIComponent(category)}&q=${query}`);
+    }>(`/api/exams?category=${encodeURIComponent(category)}&q=${query}`, { token });
+  },
+
+  createRazorpayOrder(token: string, examId: string) {
+    return request<RazorpayOrderDto>("/api/payments/razorpay/order", {
+      method: "POST",
+      token,
+      body: { examId },
+    });
+  },
+
+  verifyRazorpayPayment(token: string, payload: RazorpayVerifyPayload) {
+    return request<{ success: boolean; status: string; examId?: string }>(
+      "/api/payments/razorpay/verify",
+      {
+        method: "POST",
+        token,
+        body: payload,
+      },
+    );
   },
 
   startExam(token: string, examId: string) {

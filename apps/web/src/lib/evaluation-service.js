@@ -1,39 +1,88 @@
 import { prisma } from "@/lib/db";
+import { cacheGetOrSet } from "@/lib/redis";
 
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 10000) / 100 : 0);
 const acc = (correct, wrong) =>
   correct + wrong > 0 ? Math.round((correct / (correct + wrong)) * 10000) / 100 : 0;
 
-export async function evaluateAttempt(attemptId) {
-  const attempt = await prisma.examAttempt.findUnique({
-    where: { id: attemptId },
-    include: {
-      exam: {
-        include: {
-          questions: {
-            include: { question: { include: { options: true, subject: true, chapter: true } } },
-            orderBy: { questionOrder: "asc" },
+async function getCachedExamEvalKey(examId) {
+  const { data } = await cacheGetOrSet(`exam_eval_key_v1:${examId}`, 600, async () => {
+    const eqRows = await prisma.examQuestion.findMany({
+      where: { examId },
+      orderBy: { questionOrder: "asc" },
+      select: {
+        marks: true,
+        negativeMarks: true,
+        question: {
+          select: {
+            id: true,
+            marks: true,
+            negativeMarks: true,
+            subjectId: true,
+            chapterId: true,
+            options: {
+              where: { isCorrect: true },
+              select: { id: true },
+            },
           },
         },
       },
-      secureAnswers: true,
-    },
+    });
+    return eqRows
+      .filter((eq) => eq.question?.id)
+      .map((eq) => ({
+        questionId: eq.question.id,
+        marks: Number(eq.marks ?? eq.question.marks ?? 1),
+        negativeMarks: eq.negativeMarks ?? eq.question.negativeMarks ?? null,
+        subjectId: eq.question.subjectId || null,
+        chapterId: eq.question.chapterId || null,
+        correctOptionIds: (eq.question.options || []).map((o) => o.id),
+      }));
   });
+  return data || [];
+}
+
+export async function evaluateAttempt(attemptId) {
+  const [attempt, existing, existingSummary] = await Promise.all([
+    prisma.examAttempt.findUnique({
+      where: { id: attemptId },
+      select: {
+        id: true,
+        examId: true,
+        studentId: true,
+        status: true,
+        startedAt: true,
+        submittedAt: true,
+        exam: {
+          select: {
+            id: true,
+            negativeMarks: true,
+            passingScore: true,
+          },
+        },
+        secureAnswers: {
+          select: {
+            questionId: true,
+            optionId: true,
+          },
+        },
+      },
+    }),
+    prisma.examResult.findUnique({ where: { attemptId } }),
+    prisma.examResultSummary.findUnique({ where: { attemptId } }),
+  ]);
+
   if (!attempt) {
     throw new Error("ATTEMPT_NOT_FOUND");
   }
   if (!["SUBMITTED", "AUTO_SUBMITTED"].includes(attempt.status)) {
     throw new Error("ATTEMPT_NOT_SUBMITTED");
   }
-
-  const [existing, existingSummary] = await Promise.all([
-    prisma.examResult.findUnique({ where: { attemptId } }),
-    prisma.examResultSummary.findUnique({ where: { attemptId } }),
-  ]);
   if (existing && existingSummary) {
     return existingSummary;
   }
 
+  const evalQuestions = await getCachedExamEvalKey(attempt.examId);
   const answerMap = new Map(attempt.secureAnswers.map((a) => [a.questionId, a]));
   let totalMarks = 0,
     obtainedMarks = 0,
@@ -42,22 +91,17 @@ export async function evaluateAttempt(attemptId) {
     unanswered = 0;
   const subjects = new Map();
   const chapters = new Map();
+  const examNegative = Number(attempt.exam?.negativeMarks ?? 0);
 
-  for (const eq of attempt.exam.questions) {
-    const q = eq.question;
-    if (!q) {
-      continue;
-    }
-    const answer = answerMap.get(q.id);
-    const marks = Number(eq.marks ?? q.marks ?? 1);
-    const examNegative = Number(attempt.exam?.negativeMarks ?? 0);
+  for (const eq of evalQuestions) {
+    const answer = answerMap.get(eq.questionId);
+    const marks = Number(eq.marks ?? 1);
     const negative = examNegative > 0 ? Number(eq.negativeMarks ?? examNegative) : 0;
     totalMarks += marks;
     let delta = 0;
     let state = "UNANSWERED";
     if (answer?.optionId) {
-      const chosen = q.options.find((o) => o.id === answer.optionId);
-      if (chosen?.isCorrect) {
+      if (eq.correctOptionIds.includes(answer.optionId)) {
         correct++;
         delta = marks;
         state = "CORRECT";
@@ -71,7 +115,7 @@ export async function evaluateAttempt(attemptId) {
     }
     obtainedMarks += delta;
 
-    const subjectId = q.subjectId;
+    const subjectId = eq.subjectId;
     if (subjectId) {
       const x = subjects.get(subjectId) || {
         totalQuestions: 0,
@@ -84,18 +128,12 @@ export async function evaluateAttempt(attemptId) {
       x.totalQuestions++;
       x.total += marks;
       x.obtained += delta;
-      if (state === "CORRECT") {
-        x.correctCount++;
-      }
-      if (state === "WRONG") {
-        x.wrongCount++;
-      }
-      if (state === "UNANSWERED") {
-        x.unansweredCount++;
-      }
+      if (state === "CORRECT") x.correctCount++;
+      if (state === "WRONG") x.wrongCount++;
+      if (state === "UNANSWERED") x.unansweredCount++;
       subjects.set(subjectId, x);
     }
-    const chapterId = q.chapterId;
+    const chapterId = eq.chapterId;
     if (chapterId) {
       const x = chapters.get(chapterId) || {
         total: 0,
@@ -106,15 +144,9 @@ export async function evaluateAttempt(attemptId) {
       };
       x.total += marks;
       x.obtained += delta;
-      if (state === "CORRECT") {
-        x.correct++;
-      }
-      if (state === "WRONG") {
-        x.wrong++;
-      }
-      if (state === "UNANSWERED") {
-        x.unanswered++;
-      }
+      if (state === "CORRECT") x.correct++;
+      if (state === "WRONG") x.wrong++;
+      if (state === "UNANSWERED") x.unanswered++;
       chapters.set(chapterId, x);
     }
   }
@@ -175,7 +207,7 @@ export async function evaluateAttempt(attemptId) {
           attemptId,
           studentId: attempt.studentId,
           examId: attempt.examId,
-          totalQuestions: attempt.exam.questions.length,
+          totalQuestions: evalQuestions.length,
           answered: correct + wrong,
           correct,
           wrong,

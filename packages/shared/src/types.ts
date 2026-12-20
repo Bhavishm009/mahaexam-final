@@ -53,10 +53,30 @@ export interface ExamItemDto {
   passingScore?: number | null;
   isFree: boolean;
   price: number;
+  isPurchased?: boolean;
   status: string;
   categorySlug: string;
   categoryName: string;
   categoryNameMr: string;
+}
+
+export interface RazorpayOrderDto {
+  alreadyPurchased?: boolean;
+  orderId?: string;
+  amount?: number;
+  currency?: string;
+  keyId?: string;
+  paymentOrderId?: string;
+  examId?: string;
+  examTitle?: string;
+  userName?: string;
+  userEmail?: string;
+}
+
+export interface RazorpayVerifyPayload {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
 }
 
 export interface QuestionOptionDto {
