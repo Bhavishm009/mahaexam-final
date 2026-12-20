@@ -1,5 +1,6 @@
 {
   "framework": "nextjs",
+  "installCommand": "sh -c 'if [ -f ../../package.json ]; then cd ../..; fi; npm install --include=dev'",
   "buildCommand": "npx prisma generate --schema=../../prisma/schema.prisma && npm run build",
   "crons": [{ "path": "/api/internal/jobs/process", "schedule": "0 5 * * *" }]
 }
