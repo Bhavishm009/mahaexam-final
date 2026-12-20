@@ -17,6 +17,7 @@ export async function GET() {
 ## Core Platform
 
 - [Homepage](${baseUrl}/): Main landing page with exam catalog, features, pricing, and FAQs
+- [Download Android App](${baseUrl}/download): Official MahaExam Android APK download with auto-update support
 - [All Exams Portal](${baseUrl}/exams): Browse and filter all available mock tests by category
 - [Police Bharti Exams](${baseUrl}/exams/police-bharti): Maharashtra Police Constable recruitment mock tests
 - [MPSC Exams](${baseUrl}/exams/mpsc): MPSC Prelims, Mains, and Combined exam practice

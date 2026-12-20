@@ -103,6 +103,18 @@ export const DEFAULT_SEO_CONFIG = {
     canonicalUrl: `${siteBase}/for-coaching`,
     ogImage: "/og-coaching.png",
   },
+  "/download": {
+    route: "/download",
+    title: "Download MahaExam Android App (.apk) — मोफत महाराष्ट्र स्पर्धा परीक्षा अ‍ॅप",
+    titleMr: "MahaExam Android App डाउनलोड करा",
+    description:
+      "MahaExam अधिकृत Android App (.apk) डाउनलोड करा. पोलीस भरती, तलाठी, MPSC व सरळसेवा २५+ मोफत मॉक टेस्ट्स, झटपट निकाल आणि बायोमेट्रिक लॉगिन.",
+    descriptionMr: "MahaExam अधिकृत Android APK डाउनलोड करा आणि २५+ मोफत सराव परीक्षा सोडवा.",
+    keywords:
+      "MahaExam APK Download, MahaExam Android App, Police Bharti Mock Test App, MPSC Practice App Marathi, Talathi Exam App",
+    canonicalUrl: `${siteBase}/download`,
+    ogImage: "/download/opengraph-image",
+  },
   "/login": {
     route: "/login",
     title: "विद्यार्थी व शिक्षक लॉगिन | MahaExam",
@@ -209,6 +221,7 @@ export async function getSeoForRoute(routePath, overrides = {}) {
     "/features": "/features/opengraph-image",
     "/faq": "/faq/opengraph-image",
     "/for-coaching": "/for-coaching/opengraph-image",
+    "/download": "/download/opengraph-image",
   };
 
   const ogImageUrl = isCustomExternal
