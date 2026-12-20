@@ -14,6 +14,7 @@ const eslintConfig = [
       "scripts/**",
       "apps/mobile/**",
       "packages/**",
+      ".agents/**",
     ],
   },
   {

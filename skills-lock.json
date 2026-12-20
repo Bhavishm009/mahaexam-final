@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "caveman": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
+      "installMode": "copy",
+      "skillPath": "skills/caveman/SKILL.md",
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github"
+    },
+    "flawless-ui-ux": {
+      "commit": "51306a66a8e7419e9eab2cd2b42fef097b632b07",
+      "computedHash": "b5167c03c732035be11efa66616340da5e2479c9076e132d14d196bce761db96",
+      "installMode": "copy",
+      "skillPath": "skills/flawless-ui-ux/SKILL.md",
+      "source": "smokeeaasd/flawless-ui-ux",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
